@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AppLocker 启动图标 · 前景层
+  设计稿：branding/applocker-icon.svg（同一组路径数据，坐标单位是 dp，108dp 画布）。
+  桌面实际显示的是中间直径 72dp 的圆，图形整体落在直径 66dp 的安全区内，
+  所以桌面无论把图标裁成圆形还是圆角方形都切不到它。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M40 51 V43 A14 14 0 0 1 68 43 V51 H60.25 V43 A6.25 6.25 0 0 0 47.75 43 V51 Z"
+        android:fillColor="#FF1967D2" />
+    <path
+        android:pathData="M32 51 V71 A8 8 0 0 0 40 79 H68 A8 8 0 0 0 76 71 V51 A8 8 0 0 0 68 43 H40 A8 8 0 0 0 32 51 Z"
+        android:fillColor="#FF4285F4" />
+    <path
+        android:pathData="M46.8 51 L61.2 51 Q63 51 61.993 52.492 L56.865 60.088 Q56.25 61 56.865 61.912 L61.993 69.508 Q63 71 61.2 71 L46.8 71 Q45 71 46.007 69.508 L51.135 61.912 Q51.75 61 51.135 60.088 L46.007 52.492 Q45 51 46.8 51 Z"
+        android:fillColor="#FFFBBC04" />
+</vector>

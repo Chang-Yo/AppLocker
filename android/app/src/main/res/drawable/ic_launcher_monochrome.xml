@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AppLocker 启动图标 · 单色层
+  与前景层是同一副图形，只保留轮廓：沙漏变成镂空，整体缩小两成。
+  系统开启“主题图标”时改用它，颜色由系统决定。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 单色层比彩色图形小两成，与 Google 自家图标的做法一致 -->
+    <group
+        android:scaleX="0.8"
+        android:scaleY="0.8"
+        android:translateX="10.8"
+        android:translateY="10.8">
+        <path
+            android:pathData="M40 51 V43 A14 14 0 0 1 68 43 V51 H60.25 V43 A6.25 6.25 0 0 0 47.75 43 V51 Z"
+            android:fillColor="#FFFFFFFF" />
+        <path
+            android:pathData="M32 51 V71 A8 8 0 0 0 40 79 H68 A8 8 0 0 0 76 71 V51 A8 8 0 0 0 68 43 H40 A8 8 0 0 0 32 51 Z M46.8 51 L61.2 51 Q63 51 61.993 52.492 L56.865 60.088 Q56.25 61 56.865 61.912 L61.993 69.508 Q63 71 61.2 71 L46.8 71 Q45 71 46.007 69.508 L51.135 61.912 Q51.75 61 51.135 60.088 L46.007 52.492 Q45 51 46.8 51 Z"
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd" />
+    </group>
+</vector>

@@ -1,4 +1,8 @@
-# AppLocker
+<p align="center">
+  <img src="branding/applocker-icon.svg" alt="AppLocker 图标" width="128" height="128">
+</p>
+
+<h1 align="center">AppLocker</h1>
 
 Android 应用锁：读取设备上已安装的应用，为任意应用设置**锁定时间**（倒计时 / 时间段 / 每日重复）。
 锁定生效期间，该应用无法以任何方式打开。
@@ -80,9 +84,27 @@ android/app/src/main/kotlin/com/changyo/app_locker/
 ├── core/                           # LockRule（时间计算）、LockStore（持久化）、Permissions、BlockerTexts
 ├── apps/InstalledAppsRepository.kt # PackageManager 查询与图标
 └── blocker/                        # 无障碍服务、悬浮窗拦截层、备用拦截页
+android/app/src/main/res/
+├── drawable/ic_launcher_foreground.xml   # 启动图标前景（矢量图）
+├── drawable/ic_launcher_monochrome.xml   # 单色层（系统“主题图标”开启时使用）
+├── mipmap-anydpi-v26/ic_launcher.xml     # 自适应图标：背景色 + 前景 + 单色层
+└── values/colors.xml                     # 图标底色（纯白）
 android/app/src/test/               # LockRule 时间计算单元测试（纯 JVM）
 test/                               # Dart 模型解析与格式化单元测试
+branding/                           # 图标与 LOGO 设计稿（纯文本 SVG）
 ```
+
+## 应用图标
+
+图标是一枚挂锁，钥匙孔的位置是一个沙漏：锁表示“锁定”，沙漏表示“只在一段时间内”。
+画法参照 Google 自家产品的图标：白色圆形底，图形只用 Google 调色板里的纯色块
+（蓝 `#4285F4`、深蓝 `#1967D2`、黄 `#FBBC04`），没有描线和渐变。
+图形在 108dp 画布里占 44×50dp，和 Calendar、Contacts 等图标的图形处于同一范围。
+
+- `branding/applocker-icon.svg` 是设计稿（页首的图标就是它）；`branding/applocker-mark.svg` 是不带底色的纯标志（适合浅色背景）。
+- Android 侧是**自适应图标**，由背景色、前景矢量图、单色层三部分组成。图形离画布中心最远 30dp，
+  在系统规定的安全区（半径 33dp）以内，所以桌面无论把图标裁成圆形还是圆角方形都切不到它。
+- 三个矢量文件与设计稿出自同一组图形数据，坐标单位是 dp，全部是可读的文本，没有图片生成步骤；要改图形时四处一起改。
 
 ## 开发与构建
 
