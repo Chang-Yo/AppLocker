@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  无障碍服务配置。
+  - 只需要窗口切换（前台应用是谁）与窗口内容变化事件，用来判断“现在打开的是哪个应用”；
+  - canRetrieveWindowContent=false：不读取窗口里的任何内容（文字、控件），只拿事件携带的包名。
+  - notificationTimeout：同一应用的连续事件 100ms 内合并一次，降低开销。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/accessibility_service_description"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="false"
+    android:notificationTimeout="100" />

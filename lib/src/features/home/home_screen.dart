@@ -1,0 +1,280 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/constants.dart';
+import '../../state/apps_controller.dart';
+import '../../state/lock_controller.dart';
+import '../../state/permission_controller.dart';
+import '../about/about_dialog.dart';
+import 'widgets/app_list_tile.dart';
+
+/// 主界面：已锁状态概览 + 搜索/过滤 + 应用列表。
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AppsController>().listenToPackageEvents();
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    await context.read<AppsController>().reload();
+    if (!mounted) return;
+    await context.read<LockController>().reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(appName),
+        actions: [
+          IconButton(
+            tooltip: '刷新',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+          IconButton(
+            tooltip: '关于',
+            onPressed: () => showAppAboutDialog(context),
+            icon: const Icon(Icons.info_outline),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          const _StatusHeader(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              onChanged: context.read<AppsController>().setQuery,
+              decoration: InputDecoration(
+                hintText: '搜索应用名称或包名',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: ListenableBuilder(
+                  listenable: _searchController,
+                  builder: (context, _) => _searchController.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : IconButton(
+                          tooltip: '清空',
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            _searchController.clear();
+                            context.read<AppsController>().setQuery('');
+                          },
+                        ),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                isDense: true,
+              ),
+            ),
+          ),
+          const _FilterChipsRow(),
+          Divider(height: 1, color: theme.colorScheme.outlineVariant),
+          const Expanded(child: _AppListView()),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusHeader extends StatelessWidget {
+  const _StatusHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final locks = context.watch<LockController>();
+    final permissions = context.watch<PermissionController>();
+
+    final total = locks.rules.length;
+    final active = locks.activeLockCountAt(DateTime.now());
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.lock_outline, color: scheme.onPrimaryContainer),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        total == 0 ? '还没有锁定任何应用' : '已锁定 $total 个应用',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        total == 0
+                            ? '点应用右侧的锁图标，设置锁定时间'
+                            : (active > 0
+                                ? '正在生效 $active 个'
+                                : '当前没有生效中的锁定'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onPrimaryContainer
+                              .withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!permissions.overlayGranted)
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () =>
+                  context.read<PermissionController>().openOverlaySettings(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.layers_outlined,
+                      size: 18,
+                      color: scheme.outline,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '未开启悬浮窗权限，拦截将使用备用页面',
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: scheme.outline),
+                      ),
+                    ),
+                    Text(
+                      '去开启',
+                      style: theme.textTheme.labelMedium
+                          ?.copyWith(color: scheme.primary),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChipsRow extends StatelessWidget {
+  const _FilterChipsRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final apps = context.watch<AppsController>();
+    final locks = context.watch<LockController>();
+    final visible = apps.visibleApps(
+      isLocked: (packageName) => locks.ruleFor(packageName) != null,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Row(
+        children: [
+          FilterChip(
+            label: const Text('已锁定'),
+            selected: apps.onlyLocked,
+            onSelected: apps.setOnlyLocked,
+          ),
+          const SizedBox(width: 8),
+          FilterChip(
+            label: const Text('隐藏系统应用'),
+            selected: apps.hideSystemApps,
+            onSelected: apps.setHideSystemApps,
+          ),
+          const Spacer(),
+          Text(
+            '共 ${visible.length} 个',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.outline),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppListView extends StatelessWidget {
+  const _AppListView();
+
+  @override
+  Widget build(BuildContext context) {
+    final apps = context.watch<AppsController>();
+    final locks = context.watch<LockController>();
+    final visible = apps.visibleApps(
+      isLocked: (packageName) => locks.ruleFor(packageName) != null,
+    );
+
+    if (apps.isLoading && visible.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (visible.isEmpty) {
+      return Center(
+        child: Text(
+          apps.isLoading ? '正在读取应用列表…' : '没有匹配的应用',
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.outline),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await context.read<AppsController>().reload();
+        if (!context.mounted) return;
+        await context.read<LockController>().reload();
+      },
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 24),
+        itemCount: visible.length,
+        itemBuilder: (context, index) {
+          final app = visible[index];
+          return AppListTile(
+            app: app,
+            rule: locks.ruleFor(app.packageName),
+          );
+        },
+      ),
+    );
+  }
+}

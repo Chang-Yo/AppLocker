@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AppLocker</string>
+    <!-- 显示在系统「无障碍」设置页里。 -->
+    <string name="accessibility_service_description">识别当前打开的应用，在你打开被锁定的应用时显示拦截页并阻止继续使用。</string>
+    <!-- 拦截页文案 -->
+    <string name="blocker_locked_message">锁定生效期间，这个应用无法被打开</string>
+    <string name="blocker_home_button">返回桌面</string>
+</resources>

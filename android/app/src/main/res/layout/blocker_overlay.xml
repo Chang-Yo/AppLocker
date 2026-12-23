@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="#F0121214"
+    android:padding="32dp">
+
+    <TextView
+        android:id="@+id/blocker_lock_glyph"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="🔒"
+        android:textSize="56sp"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/blocker_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:gravity="center"
+        android:textColor="#FFFFFFFF"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        tools:text="「微信」已被锁定" />
+
+    <TextView
+        android:id="@+id/blocker_message"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="@string/blocker_locked_message"
+        android:textColor="#B3FFFFFF"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/blocker_remaining"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:gravity="center"
+        android:textColor="#FFD370"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        tools:text="剩余 45 分 12 秒" />
+
+    <TextView
+        android:id="@+id/blocker_window_info"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:textColor="#80FFFFFF"
+        android:textSize="13sp"
+        tools:text="每天 22:00 – 次日 07:00" />
+
+    <Button
+        android:id="@+id/blocker_home_button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="36dp"
+        android:minWidth="160dp"
+        android:backgroundTint="#3A3A44"
+        android:text="@string/blocker_home_button"
+        android:textColor="#FFFFFFFF" />
+</LinearLayout>
