@@ -73,6 +73,17 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # 应用内更新靠安装包里的 versionName 判断本机版本，必须和 tag 一致（v1.2.0 → 1.2.0）。
+      # 应用只认纯数字版本号，带后缀的标签会在检查更新时报“版本号格式不对”，所以在构建前就拦下。
+      - name: 校验版本标签
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::error::标签必须是 v1.2.0 这种纯数字格式（可以带 v 前缀），当前是 $TAG"
+            exit 1
+          fi
+
       - name: 配置签名
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -95,7 +106,14 @@ jobs:
             echo "storeFile=app/upload-keystore.jks"
           } > android/key.properties
 
-      - run: flutter build apk --release
+      - name: 构建 Release APK
+        env:
+          TAG: ${{ github.ref_name }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          # pubspec.yaml 里的版本号平时不用手动改；构建时用标签覆盖 versionName，
+          # 用单调递增的 run_number 覆盖 versionCode，保证装完新版本后应用能识别出新版本号。
+          flutter build apk --release --build-name="${TAG#v}" --build-number="$BUILD_NUMBER"
 
       - name: 发布 Release
         env:
