@@ -270,4 +270,31 @@ void main() {
     expect(update.stage, UpdateStage.idle);
     expect(find.byType(AlertDialog), findsNothing);
   });
+
+  testWidgets('界面空闲时自动检查发现新版本也会主动安排一帧并弹出提示框', (tester) async {
+    termsAccepted = true;
+    await tester.pumpWidget(buildApp());
+    await settleLoaded(tester);
+
+    // 用真实时间等网络响应，并在每轮只 flush 微任务；界面空闲时 pump 不会自己画帧。
+    for (var i = 0; i < 100 && update.stage != UpdateStage.available; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    expect(update.stage, UpdateStage.available);
+    // 界面空闲时没有别的重建会触发新帧：发现更新后，要么已经弹出提示框，
+    // 要么已经主动安排了一帧；否则提示框要等用户下一次触摸才会出现。
+    expect(
+      find.byType(AlertDialog).evaluate().isNotEmpty ||
+          tester.binding.hasScheduledFrame,
+      isTrue,
+      reason: '界面空闲时发现更新必须自己触发一帧，不能等用户操作',
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('发现新版本 v1.0.1'), findsOneWidget);
+  });
 }

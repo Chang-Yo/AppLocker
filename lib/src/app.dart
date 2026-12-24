@@ -105,12 +105,15 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
 
   /// 弹框要等当前帧的 build 结束，不能在 build 过程中直接调用 showDialog。
   void _scheduleAutoPrompt() {
-    if (_promptScheduled || _promptOpen) return;
+    if (!_inForeground || _promptScheduled || _promptOpen) return;
     _promptScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _promptScheduled = false;
       unawaited(_maybeShowAutoPrompt());
     });
+    // 根组件并没有监听 UpdateController：后台检查完成时界面可能完全空闲、没有任何重建，
+    // 不主动要一帧的话，上面的 post-frame 回调要等到用户下一次触摸才会执行，提示框就弹不出来。
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   /// 确认条款后，每次打开应用静默检查一次更新。未确认条款不联网。
@@ -134,19 +137,19 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
     _promptOpen = true;
     // 先清掉标记：弹框期间不要再被重复安排；用户选“以后再说”后按版本静默 6 小时。
     _update.clearAutoPrompt();
-    final shouldUpdate = await showUpdatePrompt(context);
-    if (!mounted) {
+    try {
+      final shouldUpdate = await showUpdatePrompt(context);
+      if (!mounted) return;
+      if (shouldUpdate) {
+        unawaited(_update.startUpdate());
+        unawaited(showUpdateSheet(context));
+      } else {
+        // “以后再说”：同一版本 6 小时内不再自动弹框。
+        await _update.snoozeAutoPrompt();
+      }
+    } finally {
       _promptOpen = false;
-      return;
     }
-    if (shouldUpdate) {
-      unawaited(_update.startUpdate());
-      unawaited(showUpdateSheet(context));
-    } else {
-      // “以后再说”：同一版本 6 小时内不再自动弹框。
-      await _update.snoozeAutoPrompt();
-    }
-    _promptOpen = false;
   }
 
   @override
