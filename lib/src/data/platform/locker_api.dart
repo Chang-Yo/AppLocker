@@ -176,7 +176,7 @@ class LockerApi {
   Future<String> currentVersion() async =>
       await _updates.invokeMethod<String>('version') ?? '';
 
-  /// 系统版本（例如 "Android 15"），提交反馈时一并带上。
+  /// 系统版本（例如 "Android 13"），提交反馈时一并带上。
   Future<String> osVersion() async =>
       await _updates.invokeMethod<String>('osVersion') ?? '';
 

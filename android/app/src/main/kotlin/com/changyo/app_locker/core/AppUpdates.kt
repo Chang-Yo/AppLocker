@@ -26,7 +26,7 @@ object AppUpdates {
             .versionName ?: ""
     }.getOrDefault("")
 
-    /** 系统版本（例如 "Android 15"），提交反馈时附带。 */
+    /** 系统版本（例如 "Android 13"），提交反馈时附带。 */
     fun osVersion(): String = "Android ${Build.VERSION.RELEASE}"
 
     /** 用户是否已经在系统设置里允许本应用“安装未知应用”。 */

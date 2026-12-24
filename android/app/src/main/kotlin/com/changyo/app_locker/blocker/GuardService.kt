@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -151,11 +152,17 @@ class GuardService : Service() {
 
     private fun goForeground() {
         try {
-            startForeground(
-                NOTIFICATION_ID,
-                buildNotification(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-            )
+            // Android 14（API 34）起前台服务必须声明类型，且 specialUse 这个类型是 API 34 才有的。
+            // Android 13 不认识它，也不要求类型，用两参数版本启动即可。
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    buildNotification(),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, buildNotification())
+            }
         } catch (error: Exception) {
             // 从后台启动前台服务被系统拒绝（ForegroundServiceStartNotAllowedException）等。
             // 不停掉的话，系统会在几秒后以“没有调用 startForeground”为由杀掉整个进程。

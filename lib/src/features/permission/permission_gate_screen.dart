@@ -65,6 +65,14 @@ class PermissionGateScreen extends StatelessWidget {
                   const _NumberedLine(1, '点击下方按钮进入系统无障碍设置页'),
                   const _NumberedLine(2, '在列表里找到 AppLocker，打开开关（部分机型会弹出系统确认框）'),
                   const _NumberedLine(3, '返回本应用，状态会自动刷新'),
+                  const SizedBox(height: 8),
+                  Text(
+                    '如果开关是灰色的或提示“受限设置”：在 AppLocker 的应用信息页右上角菜单里打开“允许受限设置”，再回来开启。',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.outline,
+                      height: 1.5,
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed: accessibilityOn

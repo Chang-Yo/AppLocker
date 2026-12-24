@@ -15,7 +15,7 @@ AppLocker 是只在本机运行的应用锁，没有账号系统，锁定内容�
 | --- | --- | --- | --- |
 | 无障碍服务 | 识别屏幕上可见的窗口属于哪个应用、取窗口位置，并盖拦截层 | 用户在系统设置中手动开启（引导页有直达按钮） | 普通模式下无法使用（页面停在引导页） |
 | QUERY_ALL_PACKAGES | 读取已安装应用列表 | 安装时声明（普通权限） | 只能看到本应用自己 |
-| FOREGROUND_SERVICE、FOREGROUND_SERVICE_SPECIAL_USE | 守护服务（前台服务） | 安装时声明（普通权限） | — |
+| FOREGROUND_SERVICE、FOREGROUND_SERVICE_SPECIAL_USE | 守护服务（前台服务；`specialUse` 类型从 Android 14 起必需） | 安装时声明（普通权限） | — |
 | POST_NOTIFICATIONS | 显示“AppLocker 守护中”常驻通知 | 确认条款后弹一次授权框，拒绝后只能去系统设置里开 | 守护服务照常运行，只是看不到通知 |
 | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | 弹出系统的“允许后台运行”对话框 | 用户在“加固”页点按钮后选择允许 | 部分系统的一键清理会杀掉 AppLocker |
 | RECEIVE_BOOT_COMPLETED | 开机后拉起守护服务 | 安装时声明（普通权限） | 重启后要等 AppLocker 被打开一次 |

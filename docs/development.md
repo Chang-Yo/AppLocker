@@ -4,14 +4,14 @@
 
 - Flutter 3.47.9（stable），Dart SDK `^3.13.7`
 - JDK 21（CI 使用 temurin 21；Gradle 编译目标为 Java 17）
-- Android SDK，`minSdk = 35`（Android 15 及以上）
-- Android 15+ 真机或模拟器；目前只在 Android 17（API 37）模拟器上验证过
+- Android SDK，`minSdk = 33`（Android 13 及以上）
+- Android 13+ 真机或模拟器；目前在 Android 13（API 33）和 Android 17（API 37）模拟器上验证过
 
 ## 常用命令
 
 ```bash
 flutter pub get
-flutter run                         # 连接 Android 15+ 设备或模拟器
+flutter run                         # 连接 Android 13+ 设备或模拟器
 flutter build apk --debug           # 构建调试包
 flutter build apk --release         # 构建发布包（未配置签名时退回 debug 签名）
 

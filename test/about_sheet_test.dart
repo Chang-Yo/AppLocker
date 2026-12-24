@@ -153,7 +153,7 @@ void main() {
   testWidgets('点“检查更新”后这一行直接显示“已最新”', (tester) async {
     serveManifest('{"version":"1.0.0"}');
     await openAbout(tester);
-    expect(find.text('版本 1.0.0 · Android 15+'), findsOneWidget);
+    expect(find.text('版本 1.0.0 · Android 13+'), findsOneWidget);
 
     await tapAndSettle(
       tester,

@@ -29,8 +29,8 @@ android {
 
     defaultConfig {
         applicationId = "com.changyo.app_locker"
-        // AppLocker 只支持 Android 15（API 35）及以上。
-        minSdk = 35
+        // AppLocker 支持 Android 13（API 33）及以上。
+        minSdk = 33
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

@@ -6,12 +6,12 @@
 
 <p align="center">
   <strong>锁住应用，就只能等到时间结束。</strong><br>
-  Android 15+ 的本机应用锁 · Flutter + Kotlin
+  Android 13+ 的本机应用锁 · Flutter + Kotlin
 </p>
 
 <p align="center">
   <a href="https://github.com/Chang-Yo/AppLocker/actions/workflows/android.yml"><img src="https://github.com/Chang-Yo/AppLocker/actions/workflows/android.yml/badge.svg" alt="Android CI"></a>
-  <img src="https://img.shields.io/badge/Android-15%2B-3DDC84" alt="Android 15+">
+  <img src="https://img.shields.io/badge/Android-13%2B-3DDC84" alt="Android 13+">
   <img src="https://img.shields.io/badge/Flutter-Material%203-02569B" alt="Flutter">
 </p>
 
@@ -26,7 +26,7 @@ AppLocker 让你给手机上的任意应用设一段锁定时间：倒计时、�
 
 普通模式下，拦截通过 Android 无障碍服务用窗口层盖住被锁应用；另外提供可选的设备管理器和深度模式（设备所有者），让锁定不容易被系统清理或顺手关掉。
 
-- 仅支持 **Android 15（API 35）及以上**
+- 支持 **Android 13（API 33）及以上**
 - 锁定规则只保存在本机；联网仅用于检查更新、提交与查询反馈，以及可关闭的匿名使用统计
 - 官网、下载同步、反馈接收和统计服务单独维护，不在本仓库中
 
@@ -43,7 +43,7 @@ AppLocker 让你给手机上的任意应用设一段锁定时间：倒计时、�
 
 - 官网：[applocker.changyo.me](https://applocker.changyo.me)
 - 安装包：[GitHub Releases](https://github.com/Chang-Yo/AppLocker/releases)
-- 系统要求：Android 15（API 35）及以上
+- 系统要求：Android 13（API 33）及以上
 
 首次打开需要确认风险条款并开启无障碍服务；使用深度模式需要电脑执行一条 adb 命令，步骤见[使用说明](docs/usage.md#深度模式设备所有者)。
 
@@ -61,11 +61,11 @@ AppLocker 让你给手机上的任意应用设一段锁定时间：倒计时、�
 
 ## 快速开始
 
-环境：Flutter 3.47.9（stable）、JDK 21、Android SDK，以及 Android 15+ 真机或模拟器。
+环境：Flutter 3.47.9（stable）、JDK 21、Android SDK，以及 Android 13+ 真机或模拟器。
 
 ```bash
 flutter pub get
-flutter run                         # 连接 Android 15+ 设备或模拟器
+flutter run                         # 连接 Android 13+ 设备或模拟器
 flutter build apk --debug           # 构建调试包
 flutter build apk --release         # 构建发布包（未配置签名时退回 debug 签名）
 ```
