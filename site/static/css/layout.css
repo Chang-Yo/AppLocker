@@ -168,18 +168,31 @@
 	--section-pad: var(--sp-12);
 	padding-block: var(--section-pad);
 }
-/* 柔和过渡：交替色带在上下留白里渐隐，不再有硬边；再叠一层很浅的径向光晕。 */
+/* 柔和过渡：交替色带在上下留白里渐隐，边界处天然透明，没有硬边。 */
 .section-alt {
-	background:
-		radial-gradient(56rem 22rem at 50% 0%, var(--glow), transparent 70%) no-repeat,
-		linear-gradient(
-				to bottom,
-				transparent 0,
-				var(--surface) var(--section-pad),
-				var(--surface) calc(100% - var(--section-pad)),
-				transparent 100%
-			)
-			no-repeat;
+	position: relative;
+	isolation: isolate;
+	background: linear-gradient(
+		to bottom,
+		transparent 0,
+		var(--surface) var(--section-pad),
+		var(--surface) calc(100% - var(--section-pad)),
+		transparent 100%
+	);
+}
+/* 区块顶部的柔光单独画在伪元素上：closest-side 椭圆在盒子四边正好衰减到透明，
+   不会像贴在区块边缘那样出现一道硬线。 */
+.section-alt::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	top: 0;
+	left: 50%;
+	width: min(100%, 64rem);
+	height: 20rem;
+	transform: translateX(-50%);
+	background: radial-gradient(closest-side, var(--glow), transparent);
+	pointer-events: none;
 }
 .section h2,
 .final h2 {
