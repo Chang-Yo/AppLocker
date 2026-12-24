@@ -2,7 +2,7 @@
 
 /* 面板网格
    一块大面板 + 1px 发丝分隔线（网格底色透出 line 色），不再用独立的圆角卡片。
-   每块面板里最多一个 is-invert 反色格，用来打破节奏。 */
+   每块面板里最多一个 is-feature 重点格（logo 蓝底 + 黄色点缀），用来打破节奏。 */
 .panel {
 	display: grid;
 	gap: 1px;
@@ -31,7 +31,7 @@
 }
 .cell-icon {
 	display: inline-flex;
-	color: var(--text);
+	color: var(--accent);
 }
 .cell-icon .icon {
 	width: 1.5rem;
@@ -45,40 +45,45 @@
 	margin-top: var(--sp-1);
 	color: var(--text-2);
 }
+/* 例如…：黄色荧光笔底纹，文字仍用正文色保证可读 */
 .panel > li .card-eg {
 	margin-top: var(--sp-2);
+	padding: 0.125em 0.45em;
+	margin-inline: -0.45em;
+	border-radius: 6px;
+	background: var(--mark);
 	color: var(--text);
 	font-size: var(--fs-14);
 	font-weight: 500;
 }
-.panel > li.is-invert {
-	background: var(--text);
-	color: var(--bg);
+/* 重点格：logo 深蓝底 + 黄色点缀 */
+.panel > li.is-feature {
+	background: var(--feature-bg);
+	color: var(--feature-fg);
 }
-.panel > li.is-invert .cell-icon {
-	color: var(--bg);
+.panel > li.is-feature .cell-icon {
+	color: var(--accent-2);
 }
-.panel > li.is-invert p {
-	color: var(--bg);
-	color: color-mix(in srgb, var(--bg) 72%, transparent);
+.panel > li.is-feature p {
+	color: var(--feature-fg-soft);
 }
-.panel > li.is-invert .card-eg {
-	color: var(--bg);
+.panel > li.is-feature .card-eg {
+	background: var(--accent-2);
+	color: var(--on-accent-2);
 }
 .tag {
 	display: inline-flex;
 	align-items: center;
 	padding: var(--sp-0) var(--sp-1);
-	border: 1px solid var(--line);
 	border-radius: var(--r-pill);
-	color: var(--text-2);
+	background: var(--glow);
+	color: var(--text);
 	font-size: var(--fs-12);
 	font-weight: 500;
 }
-.panel > li.is-invert .tag {
-	border-color: var(--bg);
-	border-color: color-mix(in srgb, var(--bg) 40%, transparent);
-	color: var(--bg);
+.panel > li.is-feature .tag {
+	background: var(--accent-2);
+	color: var(--on-accent-2);
 }
 
 /* 表格 */
@@ -119,7 +124,7 @@ tbody th {
 	font-size: var(--fs-32);
 	font-weight: 300;
 	line-height: 1;
-	color: var(--text-2);
+	color: var(--accent);
 	font-variant-numeric: tabular-nums;
 }
 .req {

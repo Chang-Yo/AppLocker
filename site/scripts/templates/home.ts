@@ -14,7 +14,7 @@ export function homePage(lang: Lang, assets: Assets): string {
 	): string =>
 		items
 			.map(
-				(c, i) => `<li class="panel-cell${i === invert ? " is-invert" : ""}">
+				(c, i) => `<li class="panel-cell${i === invert ? " is-feature" : ""}">
 <span class="cell-icon">${icon(c.icon)}</span>
 <h3>${c.title}</h3>
 <p>${c.text}</p>
@@ -25,7 +25,7 @@ ${withExample ? `<p class="card-eg">${c.eg}</p>` : ""}
 
 	const tiers = h.protection.tiers
 		.map(
-			(x, i) => `<li class="panel-cell tier${i === 0 ? " is-invert" : ""}">
+			(x, i) => `<li class="panel-cell tier${i === 0 ? " is-feature" : ""}">
 <span class="tag">${x.tag}</span>
 <h3>${x.title}</h3>
 <p>${x.text}</p>

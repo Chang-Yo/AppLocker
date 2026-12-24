@@ -44,7 +44,7 @@
 
 /* 面板格子悬停：只在有鼠标的设备上做，触屏不触发"粘住"的悬停态。 */
 @media (hover: hover) and (pointer: fine) {
-	.panel > li:not(.is-invert):hover {
+	.panel > li:not(.is-feature):hover {
 		background: var(--surface);
 	}
 }
