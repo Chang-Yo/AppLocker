@@ -49,12 +49,7 @@ class LockController extends ChangeNotifier {
     _syncTicker();
   }
 
-  Future<void> unlock(String packageName) async {
-    await _api.removeLock(packageName);
-    _rules.remove(packageName);
-    notifyListeners();
-    _syncTicker();
-  }
+  // 这里没有“解除锁定”：规则一经确认就只能等它到期或卸载 AppLocker，界面层没有删除规则的接口。
 
   void _syncTicker() {
     if (_rules.isEmpty) {

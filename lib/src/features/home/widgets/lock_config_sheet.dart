@@ -7,9 +7,9 @@ import '../../../data/device_app.dart';
 import '../../../data/lock_rule.dart';
 import '../../../state/lock_controller.dart';
 import 'app_icon.dart';
-import 'confirm_lock_dialog.dart';
+import 'confirm_lock_sheet.dart';
 
-/// 打开某个应用的锁定配置面板。
+/// 打开某个应用的锁定面板：还没锁定时是配置面板；已经锁定时只显示状态。
 Future<void> showLockConfigSheet(
   BuildContext context, {
   required DeviceApp app,
@@ -29,10 +29,9 @@ Future<void> showLockConfigSheet(
   );
 }
 
-/// 锁定配置面板：
-/// - 已有规则时先显示当前状态（解除锁定 / 修改锁定）；
-/// - 修改或新建时选择锁定方式（倒计时 / 时间段 / 每日重复），
-/// - 提交前经过二次确认弹窗。
+/// 锁定面板：
+/// - 已经锁定时只显示当前状态——规则一经确认就不能解除、不能修改，原生侧也没有删除和覆盖规则的接口；
+/// - 没有规则时选择锁定方式（倒计时 / 时间段 / 每日重复），提交前经过二次确认面板。
 class LockConfigSheet extends StatefulWidget {
   const LockConfigSheet({super.key, required this.app, this.existingRule});
 
@@ -46,8 +45,11 @@ class LockConfigSheet extends StatefulWidget {
 class _LockConfigSheetState extends State<LockConfigSheet> {
   static const List<int> _countdownPresets = [15, 30, 60, 120, 240];
 
-  late LockMode _mode;
-  late bool _editing;
+  LockMode _mode = LockMode.countdown;
+
+  /// 原生拒绝提交的原因（比如这个应用其实已经锁着）。显示在面板里：
+  /// 面板是浮层，屏幕底部的提示条会被它挡住。
+  String? _submitError;
 
   int? _presetMinutes = 60;
   final TextEditingController _hoursController =
@@ -58,47 +60,16 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
   late DateTime _onceStart;
   late DateTime _onceEnd;
 
-  late TimeOfDay _dailyStart;
-  late TimeOfDay _dailyEnd;
-  late Set<int> _selectedDays;
+  TimeOfDay _dailyStart = const TimeOfDay(hour: 22, minute: 0);
+  TimeOfDay _dailyEnd = const TimeOfDay(hour: 7, minute: 0);
+  final Set<int> _selectedDays = {1, 2, 3, 4, 5, 6, 7};
 
   @override
   void initState() {
     super.initState();
-    final existing = widget.existingRule;
     final now = DateTime.now();
-
-    _editing = existing == null;
-    _mode = existing?.mode ?? LockMode.countdown;
-
-    if (existing != null && existing.mode == LockMode.once) {
-      _onceStart = DateTime.fromMillisecondsSinceEpoch(existing.startAtMillis);
-      _onceEnd = DateTime.fromMillisecondsSinceEpoch(existing.untilMillis);
-    } else {
-      _onceStart = now;
-      _onceEnd = now.add(const Duration(hours: 2));
-    }
-
-    if (existing != null && existing.mode == LockMode.daily) {
-      _dailyStart = timeOfDayFromMinutes(existing.dailyStartMinutes);
-      _dailyEnd = timeOfDayFromMinutes(existing.dailyEndMinutes);
-      _selectedDays = existing.daysOfWeek?.toSet() ?? {1, 2, 3, 4, 5, 6, 7};
-    } else {
-      _dailyStart = const TimeOfDay(hour: 22, minute: 0);
-      _dailyEnd = const TimeOfDay(hour: 7, minute: 0);
-      _selectedDays = {1, 2, 3, 4, 5, 6, 7};
-    }
-
-    if (existing != null && existing.mode == LockMode.countdown) {
-      // 修改倒计时时，把剩余时长预填进自定义输入框。
-      _presetMinutes = null;
-      final remainingMinutes =
-          ((existing.currentWindowEndMillis - now.millisecondsSinceEpoch) ~/
-                  60000)
-              .clamp(1, 24 * 60);
-      _hoursController.text = (remainingMinutes ~/ 60).toString();
-      _minutesController.text = (remainingMinutes % 60).toString();
-    }
+    _onceStart = now;
+    _onceEnd = now.add(const Duration(hours: 2));
   }
 
   @override
@@ -127,8 +98,12 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
             if (existing != null) ...[
               const SizedBox(height: 14),
               _existingRuleCard(theme, existing),
-            ],
-            if (_editing) ...[
+              const SizedBox(height: 18),
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('知道了'),
+              ),
+            ] else ...[
               const SizedBox(height: 18),
               SegmentedButton<LockMode>(
                 segments: const [
@@ -156,6 +131,10 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
               _modeSection(theme),
               const SizedBox(height: 14),
               _preview(theme),
+              if (_submitError != null) ...[
+                const SizedBox(height: 10),
+                _note(theme, _submitError!, isError: true),
+              ],
               const SizedBox(height: 18),
               Row(
                 children: [
@@ -169,7 +148,7 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
                   Expanded(
                     child: FilledButton(
                       onPressed: _submit,
-                      child: Text(existing == null ? '确认锁定' : '保存修改'),
+                      child: const Text('确认锁定'),
                     ),
                   ),
                 ],
@@ -212,6 +191,7 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
         ],
       );
 
+  /// 已锁定应用的状态卡。这里只有状态和一句“不能解除”，没有任何会改动规则的东西。
   Widget _existingRuleCard(ThemeData theme, LockRule existing) {
     final scheme = theme.colorScheme;
     final now = DateTime.now();
@@ -234,7 +214,7 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
               ),
               const SizedBox(width: 6),
               Text(
-                locked ? '锁定中' : '已设置，当前未生效',
+                locked ? '锁定中' : '已设置，未生效',
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: locked ? scheme.primary : scheme.outline,
                 ),
@@ -251,28 +231,8 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
                   theme.textTheme.bodySmall?.copyWith(color: scheme.primary),
             ),
           ],
-          if (!_editing) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _unlock,
-                    icon: const Icon(Icons.lock_open, size: 18),
-                    label: const Text('解除锁定'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => setState(() => _editing = true),
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('修改锁定'),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          const SizedBox(height: 12),
+          _note(theme, lockCommitmentNotice(existing)),
         ],
       ),
     );
@@ -431,20 +391,25 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
     );
   }
 
-  Widget _preview(ThemeData theme) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline, size: 18, color: theme.colorScheme.outline),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              _previewText(),
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.outline),
-            ),
+  Widget _preview(ThemeData theme) => _note(theme, _previewText());
+
+  /// 一行说明文字：前面一个小图标，颜色比正文淡。配置时的预览、“锁定后不能解除”的提示都是它。
+  Widget _note(ThemeData theme, String text, {bool isError = false}) {
+    final color = isError ? theme.colorScheme.error : theme.colorScheme.outline;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.info_outline, size: 18, color: color),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(color: color),
           ),
-        ],
-      );
+        ),
+      ],
+    );
+  }
 
   // ---- 取值与提交 ----
 
@@ -536,10 +501,11 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
       return;
     }
 
-    final confirmed = await showConfirmLockDialog(
+    final confirmed = await showConfirmLockSheet(
       context,
       appLabel: widget.app.label,
       summary: lockRuleSummary(rule),
+      notice: lockCommitmentNotice(rule),
     );
     if (!confirmed || !mounted) return;
 
@@ -550,25 +516,10 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
         SnackBar(content: Text('已锁定「${widget.app.label}」')),
       );
     } on PlatformException catch (error) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(error.message ?? '锁定失败')),
-      );
-    }
-  }
-
-  Future<void> _unlock() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    try {
-      await context.read<LockController>().unlock(widget.app.packageName);
-      navigator.pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text('已解除「${widget.app.label}」的锁定')),
-      );
-    } on PlatformException catch (error) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(error.message ?? '解除锁定失败')),
-      );
+      // 面板还开着，原因写在面板里；提示条在它后面，看不见。
+      if (mounted) {
+        setState(() => _submitError = error.message ?? '锁定失败');
+      }
     }
   }
 

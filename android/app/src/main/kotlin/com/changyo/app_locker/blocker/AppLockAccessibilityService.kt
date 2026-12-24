@@ -1,30 +1,34 @@
 package com.changyo.app_locker.blocker
 
 import android.accessibilityservice.AccessibilityService
-import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.Settings
 import android.util.Log
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import com.changyo.app_locker.MainActivity
+import android.view.accessibility.AccessibilityWindowInfo
+import com.changyo.app_locker.core.ActivityStats
 import com.changyo.app_locker.core.LockRule
 import com.changyo.app_locker.core.LockStore
 
 /**
- * 拦截的执行者：监听前台应用切换，发现被锁应用立即拦截。
+ * 拦截的执行者：盯着屏幕上有哪些窗口可见，发现被锁应用的窗口就把它盖住。
  *
- * 判定“前台应用”的方式：
- * - 窗口状态事件里，只有带活动界面类名的才代表前台应用真的切换了；
- *   窗口容器自身的显示/隐藏会发同类事件，需要排除（见 onAccessibilityEvent）；
- * - 内容和窗口变化事件可能来自后台应用，只在它与“当前前台应用”一致时才处理，
- *   用于覆盖“正在使用某个应用时锁定时段刚好开始”的情况。
+ * 判定不靠“上一次前台是谁”这类推断，而是每次都看实际的窗口列表（[getWindows]，
+ * 需要配置里的 flagRetrieveInteractiveWindows 和 canRetrieveWindowContent）：
+ * 只要有被锁应用的窗口可见，就在它的位置上盖拦截层；一个都没有，才撤掉。
+ * 多任务界面、分屏、画中画、悬浮小窗因此走同一套判断——
+ * 从多任务界面点回被锁应用时，它的窗口重新可见，拦截层立刻回来。
+ *
+ * 触发重新判断的时机：窗口状态变化、窗口列表变化、规则变化、锁定时段的开始/结束、
+ * 定时心跳。
  *
  * 拦截方式（按优先级）：
- * 1. 有悬浮窗权限 -> BlockerOverlay 直接盖在被锁应用上；
- * 2. 没有 -> BlockActivity 拦截页；
+ * 1. BlockerOverlay：常驻的无障碍窗口层，下一帧就出现；
+ * 2. 挂不上去 -> BlockActivity 拦截页；
  * 3. 拦截页也被系统挡住（后台启动限制）-> performGlobalAction 送回桌面兜底。
  */
 class AppLockAccessibilityService : AccessibilityService() {
@@ -33,17 +37,48 @@ class AppLockAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
 
+    // 必须懒加载：属性初始化发生在系统把 context 交给 Service 之前，那时 getSystemService 会空指针崩溃。
+    private val windowManager: WindowManager by lazy { getSystemService(WindowManager::class.java) }
+
     private var overlay: BlockerOverlay? = null
     private var blockedPackage: String? = null
     private var blockerMode = BlockerMode.NONE
-    private var lastForegroundPackage: String? = null
-    private var lastEventPackage: String? = null
-    private var lastEventAtMillis = 0L
+
+    private var lastEvaluateAtUptime = 0L
+    private var evaluatePosted = false
+
+    /** 最近发来窗口事件的被锁应用，以及这份“疑似”保留到什么时候（开机计时的毫秒数）。 */
+    private var suspectPackage: String? = null
+    private var suspectUntilUptime = 0L
+
+    /** 最近一次窗口状态事件来自哪个应用（不含我们自己）。 */
+    private var lastStatePackage: String? = null
+
+    private val rulesChanged: () -> Unit = { onRulesChanged() }
+    private val evaluateTask = Runnable {
+        evaluatePosted = false
+        evaluate("event")
+    }
+    private val timeCheck = Runnable {
+        evaluate("time-check")
+        scheduleTimeCheck()
+    }
+    private val heartbeat = object : Runnable {
+        override fun run() {
+            evaluate("heartbeat")
+            handler.postDelayed(this, HEARTBEAT_MILLIS)
+        }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         runningInstance = this
         overlay = BlockerOverlay(this)
+        LockStore.get(this).addListener(rulesChanged)
+        handler.postDelayed(heartbeat, HEARTBEAT_MILLIS)
+        scheduleTimeCheck()
+        GuardService.ensureRunning(this)
+        GuardService.refreshNotification()
         Log.i(TAG, "service connected")
     }
 
@@ -63,122 +98,132 @@ class AppLockAccessibilityService : AccessibilityService() {
         val current = event ?: return
         val type = current.eventType
         if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
             type != AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) {
             return
         }
-
-        val eventPackage = current.packageName?.toString()
-        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            Log.d(TAG, "state changed: pkg=$eventPackage cls=${current.className}")
+        if (VERBOSE || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            Log.d(TAG, "event ${if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) "state" else "windows"}" +
+                ": pkg=${current.packageName} cls=${current.className} changes=${current.contentChangeTypes}")
         }
-
-        if (eventPackage == this.packageName) {
-            // 本应用自己的窗口事件不参与“前台应用”判定：拦截悬浮窗出现、消失
-            // 和刷新时同样会发出 STATE_CHANGED 等窗口事件，包名也是本应用。若把
-            // 它当成普通前台切换，拦截层一显示就会被自己清掉（表现为不拦截）。
-            // 只有主界面/拦截页这类活动界面真正回到前台时，才清理拦截层。
-            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-                if (isOwnActivity(current)) {
-                    lastForegroundPackage = this.packageName
-                    clearBlocker("own-activity-foreground")
-                } else {
-                    Log.i(TAG, "ignore own overlay window event, cls=${current.className}")
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val packageName = current.packageName?.toString()
+            // 我们自己的拦截层产生的事件不参与“最近谁在前台”的判断，否则拦截层一出现就把自己的依据清掉。
+            if (packageName != null && packageName != getPackageName()) {
+                lastStatePackage = packageName
+                if (LockStore.get(this).findActive(packageName, System.currentTimeMillis()) != null) {
+                    // 被锁应用的窗口事件一到就先拦。事件本身带着包名，比窗口列表早到几百毫秒
+                    // （列表要等启动动画走完才把窗口算进去），等列表的话应用已经露出来了。
+                    // 这里不等事件合并、立刻判断：每省一帧，被锁应用就少露一帧。
+                    suspectPackage = packageName
+                    suspectUntilUptime = SystemClock.uptimeMillis() + SUSPECT_HOLD_MILLIS
+                    handler.removeCallbacks(evaluateTask)
+                    evaluatePosted = false
+                    evaluate("event")
+                    return
                 }
             }
+        }
+        requestEvaluate()
+    }
+
+    /** 合并短时间内的连续事件：评估之间至少间隔 [MIN_EVALUATE_INTERVAL_MILLIS]，且最多排一个。 */
+    private fun requestEvaluate() {
+        if (evaluatePosted) return
+        evaluatePosted = true
+        val sinceLast = SystemClock.uptimeMillis() - lastEvaluateAtUptime
+        handler.postDelayed(evaluateTask, (MIN_EVALUATE_INTERVAL_MILLIS - sinceLast).coerceAtLeast(0L))
+    }
+
+    /**
+     * 屏幕上可见的被锁窗口（取最大的那个）：[0] 是它的规则，[1] 是它在屏幕以内的矩形；
+     * 还不知道位置（只有窗口事件、窗口列表里还没有它）时 [1] 为 null，按铺满处理。
+     * 顺带把可见的普通应用窗口都属于哪些包记进 [appPackages]（判断“疑似”时要用）。
+     */
+    private fun findVisibleLockedWindow(
+        nowMillis: Long,
+        appPackages: MutableSet<String>,
+    ): Pair<LockRule, Rect?>? {
+        val store = LockStore.get(this)
+        val displayBounds = windowManager.maximumWindowMetrics.bounds
+        var best: Pair<LockRule, Rect?>? = null
+        var bestArea = 0L
+        val visible = runCatching { windows }.getOrDefault(emptyList())
+        for (window in visible) {
+            // getWindows() 给出的本来就是屏幕上可见的窗口，这里只排除输入法、系统窗口和我们自己的拦截层。
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val packageName = window.root?.packageName?.toString() ?: continue
+            appPackages.add(packageName)
+            val rule = store.findActive(packageName, nowMillis) ?: continue
+            val bounds = Rect().also { window.getBoundsInScreen(it) }
+            // 分屏时窗口可能大半在屏幕外面（上面那一半被拖得很矮）。只算它在屏幕以内的部分；
+            // 完全不在屏幕上的不算可见，否则拦截层会算出负的高度。
+            if (!bounds.intersect(displayBounds)) continue
+            val area = bounds.width().toLong() * bounds.height()
+            if (area <= bestArea) continue
+            bestArea = area
+            best = rule to bounds
+        }
+        return best
+    }
+
+    /** 重新判断一次：屏幕上有被锁窗口就盖住，没有就撤掉。 */
+    private fun evaluate(reason: String) {
+        lastEvaluateAtUptime = SystemClock.uptimeMillis()
+        if (BlockActivity.isResumed) return
+        val now = System.currentTimeMillis()
+        val appPackages = mutableSetOf<String>()
+        val target = findVisibleLockedWindow(now, appPackages) ?: suspectedWindow(now, appPackages)
+        if (VERBOSE) Log.v(TAG, "evaluate[$reason] locked=${target?.first?.packageName ?: "none"} windows=${describeWindows()}")
+        if (target == null) {
+            clearBlocker(reason)
             return
         }
-
-        val packageName = if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && eventPackage != null) {
-            // 只有“活动界面”的窗口状态事件代表前台应用真的变了。窗口自身的变化
-            // （添加/移除/可见性）也发同一类事件，但类名是 android.widget.FrameLayout
-            // 这类容器视图；被锁应用刚切到后台时，它的“窗口隐藏”事件会紧跟着新
-            // 前台的事件到达，若照单全收，会把刚清掉的拦截层又弹回来（盖住自己的界面）。
-            if (!isActivityWindowEvent(current) || isImePackage(eventPackage)) return
-            lastForegroundPackage = eventPackage
-            eventPackage
-        } else {
-            // 内容/窗口变化事件可能来自后台应用，只在与当前前台应用一致时才处理。
-            eventPackage?.takeIf { it == lastForegroundPackage } ?: return
-        }
-
-        if (packageName == SYSTEM_UI_PACKAGE) return
-
-        val now = SystemClock.uptimeMillis()
-        if (packageName == lastEventPackage && now - lastEventAtMillis < EVENT_THROTTLE_MILLIS) {
+        val (rule, bounds) = target
+        val o = overlay
+        if (o != null && o.show(rule, bounds, ::onBlockerExpired)) {
+            if (blockedPackage != rule.packageName || blockerMode != BlockerMode.OVERLAY) {
+                Log.i(TAG, "block ${rule.packageName} (${rule.label}) [$reason]")
+                ActivityStats.reportActive(this)
+            }
+            blockedPackage = rule.packageName
+            blockerMode = BlockerMode.OVERLAY
             return
         }
-        lastEventPackage = packageName
-        lastEventAtMillis = now
-        enforce(packageName)
-    }
-
-    /** 事件是否来自本应用的活动界面（主界面或拦截页），而不是拦截悬浮窗。 */
-    private fun isOwnActivity(event: AccessibilityEvent): Boolean {
-        val className = event.className?.toString() ?: return false
-        return className == MainActivity::class.java.name ||
-            className == BlockActivity::class.java.name
-    }
-
-    /** 窗口状态事件是否来自“活动界面”，而不是窗口容器自身的变化。 */
-    private fun isActivityWindowEvent(event: AccessibilityEvent): Boolean {
-        val className = event.className?.toString() ?: return false
-        return !className.startsWith("android.widget.")
-    }
-
-    /** 包名是否为当前输入法：输入法窗口的出现/消失也会发窗口状态事件。 */
-    private fun isImePackage(packageName: String): Boolean {
-        val currentIme = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.DEFAULT_INPUT_METHOD,
-        ) ?: return false
-        return ComponentName.unflattenFromString(currentIme)?.packageName == packageName
-    }
-
-    private fun enforce(packageName: String) {
-        val nowMillis = System.currentTimeMillis()
-        val rule = LockStore.get(this).findActive(packageName, nowMillis)
-        if (rule == null) {
-            if (blockedPackage != null) clearBlocker("no-active-rule")
-            return
+        Log.i(TAG, "block ${rule.packageName} (${rule.label}) with activity [$reason]")
+        if (blockedPackage != rule.packageName || blockerMode != BlockerMode.ACTIVITY) {
+            ActivityStats.reportActive(this)
         }
-
-        val sameTarget = blockedPackage == packageName
-        when {
-            sameTarget && blockerMode == BlockerMode.ACTIVITY -> {
-                // 拦截页可能已被用户划掉，再次回到被锁应用时重新拉起
-                // （singleInstance，重复启动只会走 onNewIntent，不会闪烁）。
-                BlockActivity.start(this, rule)
-            }
-
-            sameTarget && blockerMode == BlockerMode.OVERLAY -> {
-                // 拦截层已显示，刷新剩余时间即可。
-                overlay?.show(rule, ::onBlockerExpired)
-            }
-
-            else -> {
-                clearBlocker("switch-target")
-                blockedPackage = packageName
-                Log.i(TAG, "block $packageName (${rule.label})")
-                showBlocker(rule)
-            }
-        }
-    }
-
-    private fun showBlocker(rule: LockRule) {
-        if (Settings.canDrawOverlays(this)) {
-            overlay?.show(rule, ::onBlockerExpired)
-            if (overlay?.isShowing == true) {
-                blockerMode = BlockerMode.OVERLAY
-                Log.i(TAG, "use overlay for ${rule.packageName}")
-                return
-            }
-            // 悬浮窗被系统拒绝，退回拦截页。
-            Log.w(TAG, "overlay show failed, fall back to activity")
-        }
+        blockedPackage = rule.packageName
         blockerMode = BlockerMode.ACTIVITY
         launchActivityBlocker(rule)
+    }
+
+    /**
+     * 窗口列表里还没有被锁窗口，但它的窗口事件刚刚到过：先按“铺满内容区”盖住，等列表跟上来确认。
+     *
+     * 典型场景是冷启动：被锁应用的窗口一出现（此时屏幕上是它的启动画面）事件就来了，但窗口要等
+     * 它画出第一帧才会进列表，中间可能隔几秒。这段时间必须一直盖着，否则会露出启动画面、拦截层闪一下。
+     *
+     * 两种情况立刻不算：用户已经切走（桌面或别的应用发了窗口事件），或者屏幕上已经是别的应用的窗口。
+     * 事件之后 [SUSPECT_HOLD_MILLIS] 内都算；过了还没有窗口出现在列表里，下一次判断就撤掉。
+     */
+    private fun suspectedWindow(nowMillis: Long, appPackages: Set<String>): Pair<LockRule, Rect?>? {
+        val packageName = suspectPackage ?: return null
+        if (packageName != lastStatePackage) return null
+        if (SystemClock.uptimeMillis() > suspectUntilUptime) return null
+        if (appPackages.isNotEmpty() && packageName !in appPackages) return null
+        val rule = LockStore.get(this).findActive(packageName, nowMillis) ?: return null
+        return rule to null
+    }
+
+    /** 调试用：屏幕上每个可见窗口的类型、包名和矩形。 */
+    private fun describeWindows(): String {
+        val visible = runCatching { windows }.getOrDefault(emptyList())
+        return visible.joinToString(prefix = "[", postfix = "]") { window ->
+            val bounds = Rect().also { window.getBoundsInScreen(it) }
+            "t${window.type}:${window.root?.packageName ?: "-"}/$bounds"
+        }
     }
 
     private fun launchActivityBlocker(rule: LockRule) {
@@ -196,7 +241,24 @@ class AppLockAccessibilityService : AccessibilityService() {
     }
 
     private fun onBlockerExpired(packageName: String) {
-        if (blockedPackage == packageName) clearBlocker("window-expired")
+        if (blockedPackage == packageName) evaluate("window-expired")
+    }
+
+    private fun onRulesChanged() {
+        scheduleTimeCheck()
+        evaluate("rules-changed")
+    }
+
+    /**
+     * 在最近的“锁定开始 / 结束”时刻安排一次检查：用户正停留在某个应用里时，
+     * 锁定时段到点不会产生任何窗口事件，只有靠这里主动判断。
+     */
+    private fun scheduleTimeCheck() {
+        handler.removeCallbacks(timeCheck)
+        val now = System.currentTimeMillis()
+        val next = LockStore.get(this).nextBoundaryMillis(now)
+        if (next <= 0L) return
+        handler.postDelayed(timeCheck, (next - now + TIME_CHECK_SLACK_MILLIS).coerceAtLeast(1L))
     }
 
     /** 清掉当前拦截层。[reason] 只用于日志，便于排查“拦截层为什么消失”。 */
@@ -212,16 +274,34 @@ class AppLockAccessibilityService : AccessibilityService() {
     private fun cleanup() {
         Log.i(TAG, "cleanup: service disconnected")
         runningInstance = null
+        LockStore.get(this).removeListener(rulesChanged)
+        handler.removeCallbacksAndMessages(null)
         clearBlocker("service-gone")
+        overlay?.release()
         overlay = null
-        lastForegroundPackage = null
+        GuardService.refreshNotification()
     }
 
     companion object {
         private const val TAG = "AppLocker"
-        private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
-        private const val EVENT_THROTTLE_MILLIS = 350L
+        private const val MIN_EVALUATE_INTERVAL_MILLIS = 60L
+        private const val HEARTBEAT_MILLIS = 15_000L
+        private const val TIME_CHECK_SLACK_MILLIS = 250L
         private const val ACTIVITY_LAUNCH_VERIFY_DELAY_MILLIS = 700L
+
+        /**
+         * 被锁应用的窗口事件到了之后，“疑似它正在出现”最多保留多久。冷启动从窗口事件到画出第一帧
+         * 实测 2–3 秒；期间如果用户切走或别的应用窗口上屏，会提前作废。
+         */
+        private const val SUSPECT_HOLD_MILLIS = 5000L
+
+        /**
+         * 详细日志默认关闭。排查“为什么没拦住 / 为什么慢”时不用重新编译，用 adb 打开即可：
+         * `adb shell setprop log.tag.AppLocker VERBOSE`。
+         * 关掉用 `adb shell setprop log.tag.AppLocker INFO`（系统的默认级别）：不要设成 ERROR，
+         * 那样连“拦了谁 / 为什么撤掉拦截层”这些默认就有的日志也一起关了。
+         */
+        private val VERBOSE: Boolean get() = Log.isLoggable(TAG, Log.VERBOSE)
 
         @Volatile
         private var runningInstance: AppLockAccessibilityService? = null

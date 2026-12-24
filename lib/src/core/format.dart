@@ -79,6 +79,12 @@ String lockRuleSummary(LockRule rule) => switch (rule.mode) {
             '${clockText(rule.dailyEndMinutes)}',
     };
 
+/// “锁定之后不能解除”的一句话。确认面板和已锁定应用的状态卡都显示它，措辞只写在这一处。
+/// 倒计时、时间段会到期；每日重复的不会，所以两种说法不一样。
+String lockCommitmentNotice(LockRule rule) => rule.mode == LockMode.daily
+    ? '每日重复的锁定不会到期：设好后不能解除、不能修改，只能卸载 AppLocker。'
+    : '锁定后不能解除、不能修改，只能等到期，或卸载 AppLocker。';
+
 /// 列表里的一行状态文字。
 String lockRuleStateText(LockRule rule, {DateTime? now}) {
   final current = now ?? DateTime.now();
@@ -90,9 +96,5 @@ String lockRuleStateText(LockRule rule, {DateTime? now}) {
   }
   return '已设置 · 当前未生效';
 }
-
-/// 时间选择器选择的时间转 TimeOfDay。
-TimeOfDay timeOfDayFromMinutes(int minutesSinceMidnight) =>
-    TimeOfDay(hour: minutesSinceMidnight ~/ 60, minute: minutesSinceMidnight % 60);
 
 int minutesFromTimeOfDay(TimeOfDay time) => time.hour * 60 + time.minute;

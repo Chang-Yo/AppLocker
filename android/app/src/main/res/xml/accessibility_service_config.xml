@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   无障碍服务配置。
-  - 只需要窗口切换（前台应用是谁）与窗口内容变化事件，用来判断“现在打开的是哪个应用”；
-  - canRetrieveWindowContent=false：不读取窗口里的任何内容（文字、控件），只拿事件携带的包名。
-  - notificationTimeout：同一应用的连续事件 100ms 内合并一次，降低开销。
+  - 判断“要不要拦”的依据是窗口列表：每个可见窗口属于哪个应用、在屏幕上的位置。
+    为此需要 flagRetrieveInteractiveWindows（拿到窗口列表和“窗口变了”事件）
+    和 canRetrieveWindowContent（取窗口所属应用的包名要用 getRoot）。
+    代码只用这两样取“属于哪个应用”和“窗口矩形”，不读取窗口里的任何文字、控件。
+  - notificationTimeout=0：事件一到就处理，不做合并。合并会带来固定的延迟，
+    而拦截晚一帧，被锁应用就多露出一帧。限流改由代码里按最小间隔做。
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/accessibility_service_description"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged|typeWindowContentChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagDefault"
-    android:canRetrieveWindowContent="false"
-    android:notificationTimeout="100" />
+    android:accessibilityFlags="flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="0" />

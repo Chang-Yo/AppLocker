@@ -221,5 +221,18 @@ data class LockRule(
                 else -> null
             }
         }
+
+        /**
+         * 把 [rule] 加进规则表 [rules]，返回新的规则表；这个应用已经有没到期的规则时返回 null，原表不动。
+         *
+         * 规则表只有“新增”这一种写法，没有“删除”和“覆盖”：锁定一经确认就不能解除、不能修改，
+         * 只能等它到期，或者卸载 AppLocker。一次性锁定到期后在这里顺手清掉，之后这个应用才能再次被锁定；
+         * “每日重复”的规则不到期，所以设过之后一直拒绝再锁。
+         */
+        fun withAdded(rules: List<LockRule>, rule: LockRule, nowMillis: Long): List<LockRule>? {
+            val live = rules.filterNot { it.hasExpiredAt(nowMillis) }
+            if (live.any { it.packageName == rule.packageName }) return null
+            return live + rule
+        }
     }
 }

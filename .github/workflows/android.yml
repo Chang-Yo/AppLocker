@@ -5,7 +5,7 @@
 #          然后调用官网 Worker 的 /api/sync 把版本同步到 R2（官网下载和应用内更新读这里）。
 #
 # 签名：仓库 Secrets 里配置了签名密钥就用它签名，没配置就退回 debug 签名，
-# 并在 Release 说明里写明（做法见 README“发布新版本”）。
+# 并在 Release 说明里写明（做法见 docs/release.md“发布新版本”）。
 name: Android
 
 on:

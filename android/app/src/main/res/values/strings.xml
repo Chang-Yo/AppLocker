@@ -2,8 +2,15 @@
 <resources>
     <string name="app_name">AppLocker</string>
     <!-- 显示在系统「无障碍」设置页里。 -->
-    <string name="accessibility_service_description">识别当前打开的应用，在你打开被锁定的应用时显示拦截页并阻止继续使用。</string>
+    <string name="accessibility_service_description">识别屏幕上可见的窗口属于哪个应用（不读取窗口里的文字和控件），在锁定时段内盖住被锁定的应用，使其无法打开。使用期间通知栏会常驻一条“守护中”通知。</string>
+    <!-- 守护服务的常驻通知 -->
+    <string name="guard_channel_name">守护服务</string>
+    <string name="guard_notification_title">AppLocker 守护中</string>
+    <string name="guard_notification_text_on">拦截生效中；通知消失说明守护已停。</string>
+    <string name="guard_notification_text_off">无障碍服务未开启，拦截没有生效。点这里去开启。</string>
+    <!-- 设备管理 / 深度模式 -->
+    <string name="admin_explanation">激活后，在系统设置里点“强行停止”不会有任何反应，卸载前系统会先要求停用它。AppLocker 不锁屏、不清除数据。</string>
+    <string name="admin_disable_warning">停用后，AppLocker 就能被强行停止和卸载，锁定可能随之失效。</string>
     <!-- 拦截页文案 -->
-    <string name="blocker_locked_message">锁定生效期间，这个应用无法被打开</string>
     <string name="blocker_home_button">返回桌面</string>
 </resources>

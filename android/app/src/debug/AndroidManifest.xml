@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 调试时允许连本机 HTTP 的 Worker（127.0.0.1:8793）；发布版不受影响。 -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

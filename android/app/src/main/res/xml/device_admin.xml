@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  设备管理应用声明。
+  不申请任何策略：AppLocker 不需要锁屏、擦除这类能力，需要的只是“设备管理应用”这个身份——
+  它是成为“设备所有者”（深度模式）的前提，并且让系统设置里的“强行停止”点了没有反应。
+
+  深度模式的退路不在这里：见 LeaveDeepModeReceiver（电脑上用 adb 触发“退出深度模式”）。
+  这里不要加 android:testOnly：那个标记要写在清单的 <application> 上才生效，而带上它的应用
+  用手机自带安装器和普通 adb install 都装不上。
+-->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-policies />
+</device-admin>

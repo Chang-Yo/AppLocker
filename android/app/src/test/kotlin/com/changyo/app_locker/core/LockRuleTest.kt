@@ -202,4 +202,50 @@ class LockRuleTest {
         val restored = LockRule.fromDartMap(rule.toDartMap(millisAt(monday, 15, 0), zone))
         assertEquals(rule, restored)
     }
+
+    // ---- 规则表只增不改：锁定一经确认就不能解除、不能修改（LockRule.withAdded） ----
+
+    @Test
+    fun withAdded_addsRuleForNewApp() {
+        val now = millisAt(monday, 10, 0)
+        val rule = countdown(now, 60)
+        assertEquals(listOf(rule), LockRule.withAdded(emptyList(), rule, now))
+    }
+
+    @Test
+    fun withAdded_refusesToReplaceLiveRule() {
+        val now = millisAt(monday, 10, 0)
+        val existing = countdown(now, 60)
+        val shorter = countdown(now, 5)
+        assertNull("已锁定的应用不能被新的规则覆盖", LockRule.withAdded(listOf(existing), shorter, now + 60_000L))
+    }
+
+    @Test
+    fun withAdded_refusesEvenWhenNotCurrentlyActive() {
+        val now = millisAt(monday, 10, 0)
+        // 每日重复的规则不到期：不在锁定时段里的时候也照样拒绝再锁。
+        val evening = daily(startMinutes = 22 * 60, endMinutes = 23 * 60)
+        assertNull(LockRule.withAdded(listOf(evening), countdown(now, 5), now))
+        // 还没开始的“时间段”同理。
+        val future = once(millisAt(monday, 20, 0), millisAt(monday, 22, 0))
+        assertNull(LockRule.withAdded(listOf(future), countdown(now, 5), now))
+    }
+
+    @Test
+    fun withAdded_allowsNewRuleAfterExpiry_andDropsTheExpiredOne() {
+        val now = millisAt(monday, 10, 0)
+        val existing = countdown(now, 60)
+        val later = now + 2 * 60 * 60_000L
+        val fresh = countdown(later, 30)
+        // 旧规则到期后，同一个应用可以再锁；过期的规则不再留在表里。
+        assertEquals(listOf(fresh), LockRule.withAdded(listOf(existing), fresh, later))
+    }
+
+    @Test
+    fun withAdded_keepsOtherAppsUntouched() {
+        val now = millisAt(monday, 10, 0)
+        val existing = countdown(now, 60).copy(packageName = "com.other.app")
+        val rule = countdown(now, 60)
+        assertEquals(listOf(existing, rule), LockRule.withAdded(listOf(existing), rule, now))
+    }
 }

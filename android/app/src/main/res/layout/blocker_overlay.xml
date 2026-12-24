@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:gravity="center"
-    android:background="#F0121214"
+    android:background="#FF121214"
     android:padding="32dp">
 
     <TextView
@@ -26,16 +26,6 @@
         android:textSize="22sp"
         android:textStyle="bold"
         tools:text="「微信」已被锁定" />
-
-    <TextView
-        android:id="@+id/blocker_message"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center"
-        android:text="@string/blocker_locked_message"
-        android:textColor="#B3FFFFFF"
-        android:textSize="15sp" />
 
     <TextView
         android:id="@+id/blocker_remaining"

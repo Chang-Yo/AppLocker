@@ -113,14 +113,39 @@ void main() {
     });
   });
 
-  group('TimeOfDay 转换', () {
-    test('分钟数与 TimeOfDay 互转', () {
-      expect(timeOfDayFromMinutes(22 * 60 + 30).hour, 22);
-      expect(timeOfDayFromMinutes(22 * 60 + 30).minute, 30);
+  group('minutesFromTimeOfDay', () {
+    test('TimeOfDay 转分钟数', () {
       expect(
         minutesFromTimeOfDay(const TimeOfDay(hour: 7, minute: 5)),
         7 * 60 + 5,
       );
+    });
+  });
+
+  group('lockCommitmentNotice', () {
+    const countdown = LockRule(
+      packageName: 'com.example.app',
+      mode: LockMode.countdown,
+    );
+    const once = LockRule(packageName: 'com.example.app', mode: LockMode.once);
+    const daily = LockRule(packageName: 'com.example.app', mode: LockMode.daily);
+
+    test('每种锁定都写明“不能解除、不能修改”和“卸载 AppLocker”', () {
+      for (final rule in [countdown, once, daily]) {
+        final notice = lockCommitmentNotice(rule);
+        expect(notice, contains('不能解除、不能修改'));
+        expect(notice, contains('卸载 AppLocker'));
+      }
+    });
+
+    test('倒计时和时间段会到期，所以说“等到期”；每日重复不会，所以说“不会到期”', () {
+      expect(lockCommitmentNotice(countdown), '锁定后不能解除、不能修改，只能等到期，或卸载 AppLocker。');
+      expect(lockCommitmentNotice(once), lockCommitmentNotice(countdown));
+      expect(
+        lockCommitmentNotice(daily),
+        '每日重复的锁定不会到期：设好后不能解除、不能修改，只能卸载 AppLocker。',
+      );
+      expect(lockCommitmentNotice(daily), isNot(contains('等到期')));
     });
   });
 }

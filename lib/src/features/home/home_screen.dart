@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants.dart';
 import '../../state/apps_controller.dart';
+import '../../state/feedback_controller.dart';
 import '../../state/lock_controller.dart';
 import '../../state/permission_controller.dart';
-import '../about/about_dialog.dart';
+import '../about/about_sheet.dart';
+import '../feedback/feedback_sheet.dart';
+import '../hardening/hardening_screen.dart';
 import 'widgets/app_list_tile.dart';
 
 /// 主界面：已锁状态概览 + 搜索/过滤 + 应用列表。
@@ -37,23 +42,45 @@ class _HomeScreenState extends State<HomeScreen> {
     await context.read<AppsController>().reload();
     if (!mounted) return;
     await context.read<LockController>().reload();
+    if (!mounted) return;
+    unawaited(context.read<FeedbackController>().refreshStatus());
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final feedback = context.watch<FeedbackController>();
     return Scaffold(
       appBar: AppBar(
         title: const Text(appName),
         actions: [
           IconButton(
+            tooltip: '加固',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (context) => const HardeningScreen(),
+              ),
+            ),
+            icon: const Icon(Icons.shield_outlined),
+          ),
+          IconButton(
             tooltip: '刷新',
             onPressed: _refresh,
             icon: const Icon(Icons.refresh),
           ),
+          if (feedback.hasUnreadReply)
+            IconButton(
+              tooltip: '反馈有新回复',
+              onPressed: () => showFeedbackSheet(context, history: true),
+              icon: Badge(
+                smallSize: 8,
+                backgroundColor: theme.colorScheme.primary,
+                child: const Icon(Icons.notifications_outlined),
+              ),
+            ),
           IconButton(
             tooltip: '关于',
-            onPressed: () => showAppAboutDialog(context),
+            onPressed: () => showAboutSheet(context),
             icon: const Icon(Icons.info_outline),
           ),
         ],
@@ -62,7 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           const _StatusHeader(),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
             child: TextField(
               controller: _searchController,
               onChanged: context.read<AppsController>().setQuery,
@@ -85,7 +112,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(28),
                 ),
-                isDense: true,
               ),
             ),
           ),
@@ -155,38 +181,88 @@ class _StatusHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (!permissions.overlayGranted)
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () =>
-                  context.read<PermissionController>().openOverlaySettings(),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.layers_outlined,
-                      size: 18,
-                      color: scheme.outline,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '未开启悬浮窗权限，拦截将使用备用页面',
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: scheme.outline),
-                      ),
-                    ),
-                    Text(
-                      '去开启',
-                      style: theme.textTheme.labelMedium
-                          ?.copyWith(color: scheme.primary),
-                    ),
-                  ],
+          // 提示行与卡片、与搜索框之间都要留出呼吸空间（对齐 iOS 的宽松节奏）。
+          const SizedBox(height: 10),
+          if (!permissions.guardRunning)
+            _HintRow(
+              icon: Icons.shield_moon_outlined,
+              text: '守护服务未运行',
+              action: '重试',
+              onTap: () async {
+                final permissions = context.read<PermissionController>();
+                await permissions.startGuard();
+                await permissions.refresh();
+              },
+            ),
+          if (!permissions.batteryExempt)
+            _HintRow(
+              icon: Icons.battery_saver_outlined,
+              text: '电池优化未关闭',
+              action: '去关闭',
+              onTap: () async {
+                final permissions = context.read<PermissionController>();
+                await permissions.requestBatteryExemption();
+                await permissions.refresh();
+              },
+            ),
+          if (!permissions.deviceOwner)
+            _HintRow(
+              icon: Icons.admin_panel_settings_outlined,
+              text: '尚未加固',
+              action: '去加固',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => const HardeningScreen(),
                 ),
               ),
             ),
+          const SizedBox(height: 6),
         ],
+      ),
+    );
+  }
+}
+
+/// 主界面顶部的一行提示：左边图标，中间一句话，右边一个动作。守护有缺口时才出现。
+/// 左右内边距和卡片一致，图标、文字与卡片内容对齐。
+class _HintRow extends StatelessWidget {
+  const _HintRow({
+    required this.icon,
+    required this.text,
+    required this.action,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String text;
+  final String action;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: scheme.outline),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
+              ),
+            ),
+            Text(
+              action,
+              style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -205,7 +281,7 @@ class _FilterChipsRow extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Row(
         children: [
           FilterChip(

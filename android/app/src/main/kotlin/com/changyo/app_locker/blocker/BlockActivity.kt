@@ -16,7 +16,7 @@ import com.changyo.app_locker.core.LockRule
 import com.changyo.app_locker.core.LockStore
 
 /**
- * 备用拦截页：没有悬浮窗权限时由无障碍服务拉起，挡住被锁应用。
+ * 备用拦截页：无障碍窗口层挂不上去时（极少数情况），由无障碍服务拉起，挡住被锁应用。
  *
  * 界面和拦截层复用同一份布局（blocker_overlay.xml）。它不进入最近任务，
  * 用户切走（按 Home 或切到别的应用）就自动关闭；锁定时段结束也会自动关闭，
@@ -28,6 +28,11 @@ class BlockActivity : Activity() {
         /** 最近一次 onResume 的时刻（uptimeMillis）；服务用它判断拦截页是否真的显示出来了。 */
         @Volatile
         var lastResumedAtMillis: Long = 0L
+            private set
+
+        /** 拦截页此刻是否在前台挡着。服务据此决定是否需要重新拉起它。 */
+        @Volatile
+        var isResumed = false
             private set
 
         private const val EXTRA_PACKAGE_NAME = "package_name"
@@ -65,18 +70,21 @@ class BlockActivity : Activity() {
     override fun onResume() {
         super.onResume()
         lastResumedAtMillis = SystemClock.uptimeMillis()
+        isResumed = true
         Log.i(TAG, "block activity resumed for ${rule?.packageName}")
         scheduleTick()
     }
 
     override fun onStop() {
         // 用户切走（Home、切到其他应用、划掉）时自动关闭，不留后台页面。
+        isResumed = false
         super.onStop()
         Log.i(TAG, "block activity stopped, finishing")
         finish()
     }
 
     override fun onDestroy() {
+        isResumed = false
         cancelTick()
         super.onDestroy()
     }

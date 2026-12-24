@@ -15,7 +15,8 @@ class PermissionGateScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final permissions = context.watch<PermissionController>();
     final accessibilityOn = permissions.accessibilityEnabled;
-    final overlayOn = permissions.overlayGranted;
+    final batteryOn = permissions.batteryExempt;
+    final notificationsOn = permissions.notificationsEnabled;
 
     return Scaffold(
       body: SafeArea(
@@ -35,8 +36,8 @@ class PermissionGateScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Android 不允许普通应用直接知道“现在打开了哪个应用”，也不允许直接阻止别的应用启动。'
-              '无障碍服务是系统开放给这类工具的唯一入口，AppLocker 用它来识别前台应用、拦截被锁定的应用。',
+              '无障碍服务是 Android 留给应用锁类工具的唯一入口：'
+              'AppLocker 用它认出被锁定的应用，并把它们盖住。',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -52,9 +53,9 @@ class PermissionGateScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const _BulletLine('识别当前打开的应用（只读取应用标识，不读取屏幕上的任何内容）'),
-                  const _BulletLine('打开被锁定的应用时立即显示拦截页'),
-                  const _BulletLine('锁定记录只保存在本机，不联网、不上传'),
+                  const _BulletLine('识别屏幕上的窗口属于哪个应用，并盖住被锁应用（不读取任何文字和控件）'),
+                  const _BulletLine('多任务、分屏、画中画里打开被锁应用，一样拦截'),
+                  const _BulletLine('锁定记录只保存在本机，不上传'),
                   const SizedBox(height: 12),
                   Text(
                     '开启步骤',
@@ -96,22 +97,47 @@ class PermissionGateScreen extends StatelessWidget {
             const SizedBox(height: 16),
 
             _SectionCard(
-              icon: Icons.layers_outlined,
-              title: '悬浮窗权限（可选）',
-              statusLabel: overlayOn ? '已开启' : '未开启',
-              statusOn: overlayOn,
+              icon: Icons.battery_saver_outlined,
+              title: '电池优化（强烈建议）',
+              statusLabel: batteryOn ? '已关闭' : '未关闭',
+              statusOn: batteryOn,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const _BulletLine('开启后，拦截层会直接覆盖在被锁定的应用上，拦截更即时'),
-                  const _BulletLine('不开启也能拦截，改用备用拦截页，效果相同'),
+                  const _BulletLine('不关闭的话，“一键清理”会连 AppLocker 一起杀掉'),
+                  const _BulletLine('点击按钮后会弹出系统对话框，选择“允许”'),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: batteryOn
+                        ? null
+                        : () => context
+                            .read<PermissionController>()
+                            .requestBatteryExemption(),
+                    icon: Icon(batteryOn ? Icons.check : Icons.open_in_new),
+                    label: Text(batteryOn ? '已关闭' : '前往系统设置关闭'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            _SectionCard(
+              icon: Icons.notifications_outlined,
+              title: '守护通知（可选）',
+              statusLabel: notificationsOn ? '已开启' : '未开启',
+              statusOn: notificationsOn,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _BulletLine('通知栏常驻一条“守护中”，一眼看出守护还在'),
+                  const _BulletLine('不开启不影响拦截'),
                   const SizedBox(height: 16),
                   OutlinedButton.icon(
                     onPressed: () => context
                         .read<PermissionController>()
-                        .openOverlaySettings(),
-                    icon: Icon(overlayOn ? Icons.check : Icons.open_in_new),
-                    label: Text(overlayOn ? '已开启' : '前往系统设置开启'),
+                        .openNotificationSettings(),
+                    icon: Icon(notificationsOn ? Icons.check : Icons.open_in_new),
+                    label: Text(notificationsOn ? '已开启' : '前往系统设置开启'),
                   ),
                 ],
               ),

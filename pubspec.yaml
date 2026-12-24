@@ -12,12 +12,20 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  font_awesome_flutter: ^11.0.0
+  image_picker: ^1.2.4
   provider: ^6.1.2
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # 端到端测试：在模拟器/真机上启动真实的 AppLocker，验证原生那一侧的行为
+  # （见 integration_test/，跑法写在 docs/development.md“测试”一节）。
+  integration_test:
+    sdk: flutter
 
 flutter:
   uses-material-design: true

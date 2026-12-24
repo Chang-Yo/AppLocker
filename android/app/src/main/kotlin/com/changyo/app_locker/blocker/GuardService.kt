@@ -1,0 +1,276 @@
+package com.changyo.app_locker.blocker
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.util.Log
+import com.changyo.app_locker.MainActivity
+import com.changyo.app_locker.R
+import com.changyo.app_locker.core.ActivityStats
+import com.changyo.app_locker.core.DeepMode
+import com.changyo.app_locker.core.LockStore
+import com.changyo.app_locker.core.Permissions
+import com.changyo.app_locker.core.Terms
+
+/**
+ * 守护服务：一个常驻的前台服务，作用只有一个——让 AppLocker 的进程不被系统当成
+ * “没用的后台应用”回收。
+ *
+ * 拦截本身由无障碍服务完成，但无障碍服务只是“被系统绑定”，用户在最近任务里划掉
+ * AppLocker、或者系统内存紧张时，进程随时可能被杀，杀掉到系统重新绑定之间拦截是空的。
+ * 前台服务是 Android 给第三方应用的最强“保活”手段：系统承诺不主动回收它，
+ * 代价是通知栏必须常驻一条通知（[R.string.guard_notification_title]），用户随时能看到它在。
+ *
+ * 只有用户确认过条款（[Terms.isAccepted]）它才会启动。
+ *
+ * 深度模式（设备所有者）开启后，它还负责让系统对被锁应用的“暂停”状态始终和规则一致：
+ * 规则变化时立刻对齐，锁定时段的开始/结束时刻各对齐一次（进程内定时器 + 系统闹钟双保险），
+ * 有应用被安装、卸载、更新时也对齐一次（卸载重装会清掉系统里的“已暂停”状态），
+ * 手机亮屏、解锁时也对齐一次（进程内定时器在休眠期间不走，见 [resyncTrigger]）。
+ */
+class GuardService : Service() {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var tickCount = 0
+    private val ticker = object : Runnable {
+        override fun run() {
+            postNotification(buildNotification())
+            // 匿名统计：大约每 10 分钟检查一次存活（当天已上报过会立刻返回），
+            // 只要当前有生效中的锁定就记为活跃使用。
+            if (tickCount++ % 20 == 0) ActivityStats.reportAlive(this@GuardService)
+            val now = System.currentTimeMillis()
+            if (LockStore.get(this@GuardService).all(now).any { it.isActiveAt(now) }) {
+                ActivityStats.reportActive(this@GuardService)
+            }
+            handler.postDelayed(this, TICK_INTERVAL_MILLIS)
+        }
+    }
+    private val rulesChanged: () -> Unit = { rescheduleSync(0L) }
+
+    /**
+     * 收到“系统的暂停状态可能和规则不一致了”的信号时，立刻对齐一次：
+     *
+     * - 应用被安装、卸载、更新：被锁应用被卸载重装后，系统里它是“没暂停”的，而 AppLocker 的记录里
+     *   还写着“已暂停”。不补这一次对齐，重装后的应用就能直接打开（模拟器上实测到的绕过）。
+     * - 亮屏、解锁：进程内的定时器在手机休眠时不走。锁定时段的起点或终点落在休眠期间的话，
+     *   醒来时系统的状态还停在睡前，而兜底的系统闹钟不精确（没有“闹钟和提醒”权限时系统允许它
+     *   晚很多，模拟器上 dumpsys alarm 显示的窗口是 1 小时）。用户醒来接着就要打开应用，
+     *   所以在这里补一次。
+     */
+    private val resyncTrigger = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "resync trigger: ${intent?.action}")
+            rescheduleSync(0L)
+        }
+    }
+    private val syncTask = Runnable {
+        DeepMode.sync(this@GuardService)
+        scheduleNextSync()
+    }
+    // 必须懒加载：属性初始化在构造函数里执行，那时系统还没把 context 交给 Service（attachBaseContext
+    // 在构造之后才调用），直接写 Intent(this, ...) 会空指针崩溃。
+    private val syncAlarm: PendingIntent by lazy {
+        PendingIntent.getBroadcast(
+            this,
+            0,
+            Intent(this, SyncReceiver::class.java).setAction(SyncReceiver.ACTION_SYNC),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    /** 只以“启动”方式运行，不提供绑定接口。 */
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        goForeground()
+        // 只接收系统广播，targetSdk 34+ 无需指定导出标志。
+        // 亮屏、解锁的广播不带数据，和带 package 数据的 PACKAGE_* 不能放进同一个过滤器
+        // （过滤器一旦声明了数据 scheme，不带数据的广播就匹配不上），所以分两次注册同一个接收器。
+        registerReceiver(
+            resyncTrigger,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED)
+                addDataScheme("package")
+            },
+        )
+        registerReceiver(
+            resyncTrigger,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+        )
+        // 深度模式：规则一变就对齐系统的“暂停”状态；到锁定时段的开始/结束时刻也各对齐一次。
+        LockStore.get(this).addListener(rulesChanged)
+        rescheduleSync(0L)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        goForeground()
+        restartTicker()
+        rescheduleSync(0L)
+        ActivityStats.reportAlive(this)
+        val now = System.currentTimeMillis()
+        if (LockStore.get(this).all(now).any { it.isActiveAt(now) }) ActivityStats.reportActive(this)
+        // 被系统杀掉后由系统自动重启（START_STICKY）。
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(ticker)
+        handler.removeCallbacks(syncTask)
+        LockStore.get(this).removeListener(rulesChanged)
+        runCatching { unregisterReceiver(resyncTrigger) }
+        getSystemService(AlarmManager::class.java).cancel(syncAlarm)
+        if (instance === this) instance = null
+        // 启动失败（startForeground 被拒 → stopSelf）会走到这里，把“已请求启动”一并撤掉。
+        startRequested = false
+        super.onDestroy()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // android:stopWithTask="false"：用户划掉任务后服务继续运行，这里只记一条日志。
+        Log.i(TAG, "guard: task removed, service keeps running")
+        super.onTaskRemoved(rootIntent)
+    }
+
+    private fun goForeground() {
+        try {
+            startForeground(
+                NOTIFICATION_ID,
+                buildNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } catch (error: Exception) {
+            // 从后台启动前台服务被系统拒绝（ForegroundServiceStartNotAllowedException）等。
+            // 不停掉的话，系统会在几秒后以“没有调用 startForeground”为由杀掉整个进程。
+            Log.w(TAG, "guard: startForeground failed, stopping (${error.javaClass.simpleName}: ${error.message})")
+            stopSelf()
+        }
+    }
+
+    private fun restartTicker() {
+        handler.removeCallbacks(ticker)
+        handler.postDelayed(ticker, TICK_INTERVAL_MILLIS)
+    }
+
+    private fun rescheduleSync(delayMillis: Long) {
+        handler.removeCallbacks(syncTask)
+        handler.postDelayed(syncTask, delayMillis)
+    }
+
+    /**
+     * 在最近的“锁定开始 / 结束”时刻安排一次对齐：进程活着时用自己的定时器，
+     * 另外再挂一个系统闹钟，进程被杀过也能被叫醒（SyncReceiver）。
+     */
+    private fun scheduleNextSync() {
+        val alarms = getSystemService(AlarmManager::class.java)
+        val now = System.currentTimeMillis()
+        val next = LockStore.get(this).nextBoundaryMillis(now)
+        alarms.cancel(syncAlarm)
+        if (next <= 0L) return
+        val at = next + BOUNDARY_SLACK_MILLIS
+        rescheduleSync(at - now)
+        if (alarms.canScheduleExactAlarms()) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, syncAlarm)
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, syncAlarm)
+        }
+    }
+
+    private fun postNotification(notification: Notification) {
+        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification) }
+    }
+
+    private fun buildNotification(): Notification {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, getString(R.string.guard_channel_name), NotificationManager.IMPORTANCE_LOW),
+        )
+        val accessibilityOn = Permissions.isAccessibilityEnabled(this)
+        val open = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            ),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_guard)
+            .setContentTitle(getString(R.string.guard_notification_title))
+            .setContentText(
+                getString(
+                    if (accessibilityOn) R.string.guard_notification_text_on else R.string.guard_notification_text_off,
+                ),
+            )
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    companion object {
+        private const val TAG = "AppLocker"
+        private const val CHANNEL_ID = "guard"
+        private const val NOTIFICATION_ID = 1001
+        private const val TICK_INTERVAL_MILLIS = 30_000L
+        private const val BOUNDARY_SLACK_MILLIS = 1000L
+
+        @Volatile
+        private var instance: GuardService? = null
+
+        // 已经向系统请求启动、但 onCreate 还没执行的那一小段时间。服务的创建是异步的，
+        // 不记这个的话界面刚点完“确认”或“重试”立刻读状态，会读到“未运行”。
+        @Volatile
+        private var startRequested = false
+
+        /** 服务是否正在运行（含已请求启动、马上就绪的那一瞬）。 */
+        val isRunning: Boolean get() = instance != null || startRequested
+
+        /**
+         * 启动守护服务。条款未确认时直接不启动；调用方处在后台时系统可能拒绝
+         * （Android 12+ 不允许后台应用启动前台服务），被拒绝只是返回 false，不抛异常。
+         */
+        fun ensureRunning(context: Context): Boolean {
+            if (!Terms.isAccepted(context)) return false
+            if (isRunning) return true
+            return try {
+                startRequested = true
+                context.startForegroundService(Intent(context, GuardService::class.java))
+                true
+            } catch (error: Exception) {
+                startRequested = false
+                Log.w(TAG, "guard: start rejected (${error.javaClass.simpleName}: ${error.message})")
+                false
+            }
+        }
+
+        /**
+         * 立刻重发一次通知并重排定时刷新。无障碍服务连上或断开时调用（通知文字要反映“拦截是否真的生效”）；
+         * 界面回到前台时也调用（通知权限刚被允许时，之前被系统藏起来的通知不会自动补发）。
+         */
+        fun refreshNotification() {
+            val service = instance ?: return
+            service.postNotification(service.buildNotification())
+            service.restartTicker()
+        }
+    }
+}
