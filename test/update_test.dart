@@ -55,6 +55,20 @@ void main() {
           'https://example.com/download/applocker-v2.0.apk');
     });
 
+    test('忽略 Worker 清单里的其他字段，安装包地址仍按约定拼接', () {
+      final info = UpdateInfo.parse(
+        '{"version":"1.0.1","notes":"修复","file":"applocker-v1.0.1.apk",'
+        '"size":123456,"sha256":"abc","updatedAt":"2026-12-24T00:00:00Z"}',
+        manifestUrl: manifest,
+      );
+      expect(info.version, '1.0.1');
+      expect(info.notes, '修复');
+      expect(
+        info.apkUri.toString(),
+        'https://example.com/download/applocker-v1.0.1.apk',
+      );
+    });
+
     test('内容不对时给出能看懂的原因', () {
       expect(() => UpdateInfo.parse('not json', manifestUrl: manifest),
           throwsFormatException);

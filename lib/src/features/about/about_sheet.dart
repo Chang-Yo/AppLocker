@@ -75,8 +75,8 @@ class AboutSheet extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             update.currentVersion.isEmpty
-                ? 'Android 15+'
-                : '版本 ${update.currentVersion} · Android 15+',
+                ? 'Android 13+'
+                : '版本 ${update.currentVersion} · Android 13+',
             style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
           ),
           const SizedBox(height: 16),

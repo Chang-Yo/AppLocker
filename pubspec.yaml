@@ -1,5 +1,5 @@
 name: app_locker
-description: "AppLocker：通过无障碍服务拦截被锁定应用打开的本机工具，仅支持 Android 15 及以上。"
+description: "AppLocker：通过无障碍服务拦截被锁定应用打开的本机工具，支持 Android 13 及以上。"
 publish_to: 'none'
 
 version: 1.0.0+1
