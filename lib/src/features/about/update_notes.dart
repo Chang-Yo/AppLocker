@@ -1,28 +1,103 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+/// 过滤更新说明里的链接，只保留文字和贡献者。
+///
+/// GitHub Release 的说明里经常带 PR 和提交链接（例如 “by @user in https://...”），
+/// 在手机的更新提示框里既占地方又容易误触，所以显示前统一去掉：
+/// Markdown 链接保留显示文字，裸 URL、HTML 链接和只剩“Full Changelog:”的行直接删除。
+String stripUpdateNoteLinks(String notes) {
+  var text = notes.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+
+  // 图片整体去掉；Markdown 链接只保留显示文字。
+  text = text.replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)'), '');
+  text = text.replaceAllMapped(
+    RegExp(r'\[([^\]]*)\]\([^)]*\)'),
+    (match) => match[1] ?? '',
+  );
+  // 引用式链接：去掉定义行，引用处只保留显示文字。
+  text = text.replaceAll(
+    RegExp(r'^\s*\[[^\]]+\]:\s*\S+.*$', multiLine: true),
+    '',
+  );
+  text = text.replaceAllMapped(
+    RegExp(r'\[([^\]]+)\]\[[^\]]*\]'),
+    (match) => match[1] ?? '',
+  );
+  // HTML 链接只保留标签里的文字。
+  text = text.replaceAllMapped(
+    RegExp(r'<a\b[^>]*>(.*?)</a>', caseSensitive: false, dotAll: true),
+    (match) => match[1] ?? '',
+  );
+  // 自动链接和裸 URL。
+  text = text.replaceAll(
+    RegExp(r'<https?://[^>\s]+>', caseSensitive: false),
+    '',
+  );
+  text = text.replaceAll(
+    RegExp(r'https?://[^\s<>()\[\]]+', caseSensitive: false),
+    '',
+  );
+  text = text.replaceAll(
+    RegExp(r'www\.[^\s<>()\[\]]+', caseSensitive: false),
+    '',
+  );
+
+  final cleaned = <String>[];
+  for (final rawLine in text.split('\n')) {
+    if (rawLine.trim().isEmpty) {
+      cleaned.add('');
+      continue;
+    }
+    final indent = RegExp(r'^[ \t]*').stringMatch(rawLine) ?? '';
+    var content = rawLine
+        .substring(indent.length)
+        .replaceAll(RegExp(r'[ \t]{2,}'), ' ')
+        .trimRight();
+    // GitHub 生成的说明常见 “by @user in <链接>”，去掉链接后把结尾的连接词也去掉。
+    content = content.replaceFirst(
+      RegExp(r'\s+(?:in|at)\s*$', caseSensitive: false),
+      '',
+    );
+
+    if (content.trim().isEmpty) continue;
+    if (RegExp(r'^(?:[*+-]|\d+\.)\s*$').hasMatch(content.trim())) continue;
+
+    final plain = content.replaceAll(RegExp(r'[*_`~#>]'), '').trim();
+    if (RegExp(r'^Full Changelog:?$', caseSensitive: false).hasMatch(plain)) {
+      continue;
+    }
+    cleaned.add('$indent$content');
+  }
+
+  final result = <String>[];
+  var lastBlank = true;
+  for (final line in cleaned) {
+    if (line.trim().isEmpty) {
+      if (!lastBlank) result.add('');
+      lastBlank = true;
+    } else {
+      result.add(line);
+      lastBlank = false;
+    }
+  }
+  while (result.isNotEmpty && result.last.trim().isEmpty) {
+    result.removeLast();
+  }
+  return result.join('\n').trim();
+}
 
 /// 更新说明（GitHub Release 的 Markdown）的统一渲染：
 /// 标题、列表、加粗、行内代码、引用和链接都按应用主题排版。
+/// 链接会在显示前过滤掉，不再可点击。
 class UpdateNotes extends StatelessWidget {
   const UpdateNotes(this.notes, {super.key});
 
   final String notes;
 
-  Future<void> _openLink(String? href) async {
-    if (href == null || href.isEmpty) return;
-    final uri = Uri.tryParse(href);
-    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) return;
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      // 打不开链接不影响看更新说明。
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final text = notes.trim();
+    final text = stripUpdateNoteLinks(notes).trim();
     if (text.isEmpty) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
@@ -33,13 +108,13 @@ class UpdateNotes extends StatelessWidget {
     final styleSheet = MarkdownStyleSheet.fromTheme(theme).copyWith(
       p: body,
       pPadding: EdgeInsets.zero,
-      a: body.copyWith(
-        color: scheme.primary,
-        decoration: TextDecoration.underline,
-        decorationColor: scheme.primary,
-      ),
+      // 兜底：即使还有残留的链接语法，也按普通正文显示，不显示成蓝色可点链接。
+      a: body,
       em: body.copyWith(fontStyle: FontStyle.italic),
-      strong: body.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurface),
+      strong: body.copyWith(
+        fontWeight: FontWeight.w700,
+        color: scheme.onSurface,
+      ),
       del: body.copyWith(decoration: TextDecoration.lineThrough),
       h1: heading.copyWith(
         fontWeight: FontWeight.w700,
@@ -81,18 +156,22 @@ class UpdateNotes extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       blockquote: body,
-      blockquotePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      blockquotePadding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 6,
+      ),
       blockquoteDecoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(8),
-        border: Border(
-          left: BorderSide(color: scheme.primary, width: 3),
-        ),
+        border: Border(left: BorderSide(color: scheme.primary, width: 3)),
       ),
       horizontalRuleDecoration: BoxDecoration(
         border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
-      tableHead: body.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurface),
+      tableHead: body.copyWith(
+        fontWeight: FontWeight.w700,
+        color: scheme.onSurface,
+      ),
       tableBody: body,
       tableHeadAlign: TextAlign.left,
       tablePadding: const EdgeInsets.only(bottom: 4),
@@ -108,12 +187,7 @@ class UpdateNotes extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
-      child: MarkdownBody(
-        data: text,
-        shrinkWrap: true,
-        styleSheet: styleSheet,
-        onTapLink: (_, href, _) => _openLink(href),
-      ),
+      child: MarkdownBody(data: text, shrinkWrap: true, styleSheet: styleSheet),
     );
   }
 }
