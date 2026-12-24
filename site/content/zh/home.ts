@@ -8,12 +8,8 @@ export default {
 		sub: "给应用设一段锁定时间。选一个应用，设好时长，时间没到，它就打不开。",
 		cta: "下载 APK",
 		more: "了解防护方式",
-		mock: {
-			label: "此应用已锁定",
-			remaining: "剩余时间",
-			until: "锁定至 18:00",
-			button: "返回桌面",
-		},
+		lockHint: "拖动旋转 · 点击开锁",
+		lockAria: "AppLocker 3D 挂锁：拖动旋转，点击开锁或上锁",
 	},
 	modes: {
 		id: "features",

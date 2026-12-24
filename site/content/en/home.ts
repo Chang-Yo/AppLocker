@@ -8,12 +8,8 @@ export default {
 		sub: "Lock an app for a set time. Pick one and choose how long; until the time is up, it won’t open.",
 		cta: "Download APK",
 		more: "How protection works",
-		mock: {
-			label: "This app is locked",
-			remaining: "Time left",
-			until: "Locked until 18:00",
-			button: "Go home",
-		},
+		lockHint: "Drag to spin · Click to unlock",
+		lockAria: "AppLocker 3D padlock: drag to spin, click to lock or unlock",
 	},
 	modes: {
 		id: "features",

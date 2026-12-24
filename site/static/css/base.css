@@ -62,8 +62,6 @@
 	--glow: #e8f0fe;
 	--shadow: 0 1px 2px rgb(60 64 67 / 0.15), 0 2px 6px 2px rgb(60 64 67 / 0.1);
 	--shadow-lift: 0 2px 4px rgb(60 64 67 / 0.14), 0 8px 20px 2px rgb(60 64 67 / 0.12);
-	--phone-frame: #202124;
-	--phone-screen: #f8f9fa;
 }
 
 /* 深色配色：默认跟随系统；页脚手动的主题开关用 data-theme 覆盖。 */
@@ -90,8 +88,6 @@
 		--glow: #263248;
 		--shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 2px 6px 2px rgb(0 0 0 / 0.3);
 		--shadow-lift: 0 2px 4px rgb(0 0 0 / 0.5), 0 8px 20px 2px rgb(0 0 0 / 0.38);
-		--phone-frame: #3c4043;
-		--phone-screen: #202124;
 	}
 }
 :root[data-theme="dark"] {
@@ -116,8 +112,6 @@
 	--glow: #263248;
 	--shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 2px 6px 2px rgb(0 0 0 / 0.3);
 	--shadow-lift: 0 2px 4px rgb(0 0 0 / 0.5), 0 8px 20px 2px rgb(0 0 0 / 0.38);
-	--phone-frame: #3c4043;
-	--phone-screen: #202124;
 }
 :root[data-theme="light"] {
 	color-scheme: light;
@@ -171,8 +165,7 @@ h3 {
 .panel > li p,
 .faq details p,
 .doc p,
-.doc li,
-.phone-sub {
+.doc li {
 	text-wrap: pretty;
 }
 a {

@@ -1,10 +1,9 @@
 // 首页模板：hero、功能面板、防护强度、安装步骤、FAQ、结尾。
-import { type Assets, type Lang, esc, fill, icon, MARK, ORIGIN, pagePath, pageUrl } from "./shared.ts";
+import { type Assets, type Lang, esc, fill, icon, ORIGIN, pagePath, pageUrl } from "./shared.ts";
 import { layout } from "./layout.ts";
 
 export function homePage(lang: Lang, assets: Assets): string {
 	const h = lang.home;
-	const mock = h.hero.mock;
 
 	// 面板里的格子；invert 指定哪个格子用反色块（-1 表示没有）。
 	const cells = (
@@ -68,15 +67,11 @@ ${dl()}
 </div>
 ${meta}
 </div>
-<div class="phone" aria-hidden="true">
-<div class="phone-screen">
-${MARK.replace('class="mark"', 'class="mark phone-mark"').replace('width="32" height="35"', 'width="64" height="70"')}
-<p class="phone-label">${mock.label}</p>
-<p class="phone-time" data-countdown="5076">01:24:36</p>
-<p class="phone-sub">${mock.remaining} · ${mock.until}</p>
-<span class="phone-btn">${mock.button}</span>
-</div>
-</div>
+<button class="lock-stage" type="button" data-lock-stage aria-label="${esc(h.hero.lockAria)}" aria-pressed="true">
+<canvas class="lock-canvas" aria-hidden="true"></canvas>
+<span class="lock-fallback" aria-hidden="true"><svg viewBox="0 0 64 64" width="128" height="128" fill="none"><path d="M20 28V22a12 12 0 0 1 24 0v6" stroke="#1967d2" stroke-width="5" stroke-linecap="round"/><rect x="12" y="28" width="40" height="28" rx="7" fill="#1a73e8"/><circle cx="32" cy="40" r="4.5" fill="#fbbc04"/><path d="M30 43h4l2 8h-8z" fill="#fbbc04"/></svg></span>
+<span class="lock-hint" aria-hidden="true">${h.hero.lockHint}</span>
+</button>
 </div>
 </section>
 

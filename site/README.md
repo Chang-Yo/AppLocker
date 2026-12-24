@@ -6,7 +6,7 @@ Cloudflare Worker 托管的官网、APK 下载和应用内更新的版本信息�
 
 - `content/zh/`、`content/en/` —— 中英文文案：`home.ts` 首页、`docs.ts` 文档页、`index.ts` 公共字段（导航、页脚、404）
 - `static/css/` —— 样式按层拆开：`base.css` 变量与基础、`layout.css` 布局、`components.css` 组件、`motion.css` 动效、`responsive.css` 响应式；构建时按这个顺序拼成一个 `style.css`
-- `static/js/` —— 浏览器脚本（`main.js`、`lang.js`、`theme.js`、`canvas.js` 首屏表盘与结尾波纹动画）
+- `static/js/` —— 浏览器脚本（`main.js`、`lang.js`、`theme.js`、`canvas.js` 首屏表盘与结尾波纹动画、`lock3d.js` 首屏可交互 3D 挂锁）
 - `static/img/` —— 图标和分享图
 - `scripts/build.ts` —— 生成 `public/`：把文案套进模板、拼接样式、给资源名加哈希；dev / deploy 前自动运行
 - `scripts/templates/` —— 页面模板：`layout.ts` 骨架/顶栏/页脚、`home.ts` 首页、`docs.ts` 文档与 404、`shared.ts` 类型与工具

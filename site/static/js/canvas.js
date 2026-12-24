@@ -182,8 +182,8 @@
 		rec.w = w;
 		rec.h = h;
 
-		// 锚点：表盘围着手机示意图，波纹围着结尾的下载按钮
-		const anchor = document.querySelector(rec.scene === "dial" ? ".phone" : ".final .btn-large");
+		// 锚点：表盘围着 3D 挂锁舞台，波纹围着结尾的下载按钮
+		const anchor = document.querySelector(rec.scene === "dial" ? ".lock-stage" : ".final .btn-large");
 		let center = { x: w / 2, y: h / 2 };
 		let anchorW = 0;
 		if (anchor) {

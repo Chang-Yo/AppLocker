@@ -5,6 +5,8 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { transform } from "esbuild";
+
 import en from "../content/en/index.ts";
 import zh from "../content/zh/index.ts";
 import { docPage, notFoundPage } from "./templates/docs.ts";
@@ -30,6 +32,22 @@ async function write(file: string, content: string | Uint8Array): Promise<void> 
 	await writeFile(target, content);
 }
 
+// 把 three.js 的 core + module 两个文件压缩、重写内部引用并各加哈希；返回 module 的路径。
+async function vendorThree(): Promise<string> {
+	const dir = join(root, "node_modules", "three", "build");
+	const coreSrc = await readFile(join(dir, "three.core.js"), "utf8");
+	const coreOut = (await transform(coreSrc, { minify: true, format: "esm", target: "es2020" })).code;
+	const corePath = `/assets/three-core.${hash(coreOut)}.js`;
+	await write(corePath.slice(1), coreOut);
+
+	const modSrc = await readFile(join(dir, "three.module.js"), "utf8");
+	const modMin = (await transform(modSrc, { minify: true, format: "esm", target: "es2020" })).code;
+	const modOut = modMin.replaceAll("./three.core.js", corePath);
+	const modPath = `/assets/three.${hash(modOut)}.js`;
+	await write(modPath.slice(1), modOut);
+	return modPath;
+}
+
 async function main(): Promise<void> {
 	await rm(out, { recursive: true, force: true });
 	await mkdir(out, { recursive: true });
@@ -42,18 +60,27 @@ async function main(): Promise<void> {
 	const themeJs = await readFile(join(root, "static", "js", "theme.js"));
 	const canvasJs = await readFile(join(root, "static", "js", "canvas.js"));
 
+	// three.js 只给首页的 3D 挂锁用：构建时把 lock3d.js 里的 "three" 引用改成带哈希的本地模块
+	const threeModule = await vendorThree();
+	const lock3dJs = (await readFile(join(root, "static", "js", "lock3d.js"), "utf8")).replaceAll(
+		'from "three"',
+		`from "${threeModule}"`,
+	);
+
 	const assets: Assets = {
 		css: `/assets/style.${hash(css)}.css`,
 		js: `/assets/main.${hash(js)}.js`,
 		langJs: `/assets/lang.${hash(langJs)}.js`,
 		themeJs: `/assets/theme.${hash(themeJs)}.js`,
 		canvasJs: `/assets/canvas.${hash(canvasJs)}.js`,
+		lock3dJs: `/assets/lock3d.${hash(lock3dJs)}.js`,
 	};
 	await write(assets.css.slice(1), css);
 	await write(assets.js.slice(1), js);
 	await write(assets.langJs.slice(1), langJs);
 	await write(assets.themeJs.slice(1), themeJs);
 	await write(assets.canvasJs.slice(1), canvasJs);
+	await write(assets.lock3dJs.slice(1), lock3dJs);
 
 	for (const f of IMG_FILES) {
 		await cp(join(root, "static", "img", f), join(out, f));

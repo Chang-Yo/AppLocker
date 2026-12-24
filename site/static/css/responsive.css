@@ -49,8 +49,8 @@
 	.section {
 		--section-pad: var(--sp-6);
 	}
-	.phone {
-		width: 15rem;
+	.lock-stage {
+		width: min(100%, 17rem);
 	}
 	.btn-large {
 		font-size: var(--fs-16);

@@ -69,6 +69,7 @@ ${body}
 ${footer(lang)}
 <script src="${assets.js}" defer></script>
 <script src="${assets.canvasJs}" defer></script>
+${key === "home" ? `<script type="module" src="${assets.lock3dJs}"></script>` : ""}
 </body>
 </html>
 `;
