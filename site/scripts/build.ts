@@ -40,17 +40,20 @@ async function main(): Promise<void> {
 	const js = await readFile(join(root, "static", "js", "main.js"));
 	const langJs = await readFile(join(root, "static", "js", "lang.js"));
 	const themeJs = await readFile(join(root, "static", "js", "theme.js"));
+	const canvasJs = await readFile(join(root, "static", "js", "canvas.js"));
 
 	const assets: Assets = {
 		css: `/assets/style.${hash(css)}.css`,
 		js: `/assets/main.${hash(js)}.js`,
 		langJs: `/assets/lang.${hash(langJs)}.js`,
 		themeJs: `/assets/theme.${hash(themeJs)}.js`,
+		canvasJs: `/assets/canvas.${hash(canvasJs)}.js`,
 	};
 	await write(assets.css.slice(1), css);
 	await write(assets.js.slice(1), js);
 	await write(assets.langJs.slice(1), langJs);
 	await write(assets.themeJs.slice(1), themeJs);
+	await write(assets.canvasJs.slice(1), canvasJs);
 
 	for (const f of IMG_FILES) {
 		await cp(join(root, "static", "img", f), join(out, f));

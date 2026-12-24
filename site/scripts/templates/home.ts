@@ -57,6 +57,7 @@ ${tbl.rows.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row">${c}</t
 	const meta = `<p class="meta" data-release data-template="${esc(lang.downloadTemplate)}">${lang.downloadFallback}</p>`;
 
 	const body = `<section class="hero">
+<canvas class="ambient-canvas" data-canvas="dial" aria-hidden="true"></canvas>
 <div class="container hero-grid">
 <div class="hero-copy">
 <h1>${h.hero.h1}</h1>
@@ -139,6 +140,7 @@ ${faq}
 </section>
 
 <section class="section final">
+<canvas class="ambient-canvas" data-canvas="pulse" aria-hidden="true"></canvas>
 <div class="container final-inner">
 <h2>${h.final.h2}</h2>
 ${dl("btn-large")}

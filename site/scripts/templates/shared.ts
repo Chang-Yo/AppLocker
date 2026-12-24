@@ -3,7 +3,7 @@ import en from "../../content/en/index.ts";
 import zh from "../../content/zh/index.ts";
 
 export type Lang = typeof zh;
-export type Assets = { css: string; js: string; langJs: string; themeJs: string };
+export type Assets = { css: string; js: string; langJs: string; themeJs: string; canvasJs: string };
 export type Doc = {
 	path: string;
 	title: string;

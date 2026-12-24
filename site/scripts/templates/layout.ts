@@ -68,6 +68,7 @@ ${body}
 </main>
 ${footer(lang)}
 <script src="${assets.js}" defer></script>
+<script src="${assets.canvasJs}" defer></script>
 </body>
 </html>
 `;
