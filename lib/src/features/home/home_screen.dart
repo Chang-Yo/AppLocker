@@ -167,12 +167,11 @@ class _StatusHeader extends StatelessWidget {
                       Text(
                         total == 0
                             ? '点应用右侧的锁图标，设置锁定时间'
-                            : (active > 0
-                                ? '正在生效 $active 个'
-                                : '当前没有生效中的锁定'),
+                            : (active > 0 ? '正在生效 $active 个' : '当前没有生效中的锁定'),
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onPrimaryContainer
-                              .withValues(alpha: 0.8),
+                          color: scheme.onPrimaryContainer.withValues(
+                            alpha: 0.8,
+                          ),
                         ),
                       ),
                     ],
@@ -183,10 +182,24 @@ class _StatusHeader extends StatelessWidget {
           ),
           // 提示行与卡片、与搜索框之间都要留出呼吸空间（对齐 iOS 的宽松节奏）。
           const SizedBox(height: 10),
+          // 深度模式下锁定由系统执行；无障碍断了也要提醒，但不要说成“锁定失效”。
+          if (!permissions.accessibilityConnected && permissions.deviceOwner)
+            _HintRow(
+              icon: Icons.accessibility_new,
+              text: permissions.accessibilityConfigured
+                  ? '无障碍服务未连接，深度模式仍在生效'
+                  : '无障碍服务未开启，深度模式仍在生效',
+              action: '去恢复',
+              onTap: () => context
+                  .read<PermissionController>()
+                  .openAccessibilitySettings(),
+            ),
           if (!permissions.guardRunning)
             _HintRow(
               icon: Icons.shield_moon_outlined,
-              text: '守护服务未运行',
+              text: permissions.guardStartError == null
+                  ? '守护服务未运行'
+                  : '守护服务启动失败',
               action: '重试',
               onTap: () async {
                 final permissions = context.read<PermissionController>();
@@ -243,12 +256,16 @@ class _HintRow extends StatelessWidget {
             Expanded(
               child: Text(
                 text,
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.outline,
+                ),
               ),
             ),
             Text(
               action,
-              style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.primary,
+              ),
             ),
           ],
         ),
@@ -287,8 +304,9 @@ class _FilterChipsRow extends StatelessWidget {
           const Spacer(),
           Text(
             '共 ${visible.length} 个',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.outline),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.outline,
+            ),
           ),
         ],
       ),
@@ -314,9 +332,7 @@ class _AppListView extends StatelessWidget {
       return Center(
         child: Text(
           apps.isLoading ? '正在读取应用列表…' : '没有匹配的应用',
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
+          style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: Theme.of(context).colorScheme.outline),
         ),
       );
@@ -334,10 +350,7 @@ class _AppListView extends StatelessWidget {
         itemCount: visible.length,
         itemBuilder: (context, index) {
           final app = visible[index];
-          return AppListTile(
-            app: app,
-            rule: locks.ruleFor(app.packageName),
-          );
+          return AppListTile(app: app, rule: locks.ruleFor(app.packageName));
         },
       ),
     );

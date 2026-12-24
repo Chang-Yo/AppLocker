@@ -5,9 +5,16 @@
     <string name="accessibility_service_description">识别屏幕上可见的窗口属于哪个应用（不读取窗口里的文字和控件），在锁定时段内盖住被锁定的应用，使其无法打开。使用期间通知栏会常驻一条“守护中”通知。</string>
     <!-- 守护服务的常驻通知 -->
     <string name="guard_channel_name">守护服务</string>
+    <string name="guard_alert_channel_name">拦截失效提醒</string>
     <string name="guard_notification_title">AppLocker 守护中</string>
+    <string name="guard_notification_title_deep_mode">AppLocker 深度模式守护中</string>
+    <string name="guard_notification_title_failed">锁定已失效</string>
     <string name="guard_notification_text_on">拦截生效中；通知消失说明守护已停。</string>
     <string name="guard_notification_text_off">无障碍服务未开启，拦截没有生效。点这里去开启。</string>
+    <string name="guard_notification_text_disconnected">无障碍开关开着但服务已断开，拦截没有生效。点这里重新开启。</string>
+    <string name="guard_notification_text_deep_mode_off">无障碍服务未连接，深度模式仍在生效。点这里恢复无障碍。</string>
+    <string name="guard_alert_title">锁定已失效</string>
+    <string name="guard_alert_text">无障碍服务已断开，点击重新开启。</string>
     <!-- 设备管理 / 深度模式 -->
     <string name="admin_explanation">激活后，在系统设置里点“强行停止”不会有任何反应，卸载前系统会先要求停用它。AppLocker 不锁屏、不清除数据。</string>
     <string name="admin_disable_warning">停用后，AppLocker 就能被强行停止和卸载，锁定可能随之失效。</string>

@@ -15,7 +15,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import com.changyo.app_locker.MainActivity
 import com.changyo.app_locker.R
 import com.changyo.app_locker.core.ActivityStats
@@ -44,9 +46,37 @@ class GuardService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var tickCount = 0
+    private var alertPostedForDisconnect = false
+    private var alertPending = false
+    private val accessibilityManager by lazy { getSystemService(AccessibilityManager::class.java) }
+    private val accessibilityStateListener =
+        AccessibilityManager.AccessibilityServicesStateChangeListener { _ ->
+            // 系统里无障碍开关或绑定状态变化后，立刻重发通知；不必等 30 秒心跳。
+            handler.post { refreshNotification() }
+        }
+    private val alertTask = Runnable {
+        alertPending = false
+        val connected = Permissions.isAccessibilityConnected()
+        val configured = Permissions.isAccessibilityConfigured(this@GuardService)
+        val deepMode = DeepMode.isDeviceOwner(this@GuardService)
+        if (configured && !connected && !deepMode && !alertPostedForDisconnect) {
+            val manager = getSystemService(NotificationManager::class.java)
+            val posted = runCatching {
+                manager.createNotificationChannel(
+                    NotificationChannel(
+                        ALERT_CHANNEL_ID,
+                        getString(R.string.guard_alert_channel_name),
+                        NotificationManager.IMPORTANCE_HIGH,
+                    ),
+                )
+                manager.notify(ALERT_NOTIFICATION_ID, buildAlertNotification())
+            }.isSuccess
+            if (posted) alertPostedForDisconnect = true
+        }
+    }
     private val ticker = object : Runnable {
         override fun run() {
-            postNotification(buildNotification())
+            updateNotifications()
             // 匿名统计：大约每 10 分钟检查一次存活（当天已上报过会立刻返回），
             // 只要当前有生效中的锁定就记为活跃使用。
             if (tickCount++ % 20 == 0) ActivityStats.reportAlive(this@GuardService)
@@ -96,7 +126,7 @@ class GuardService : Service() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        goForeground()
+        val foreground = goForeground()
         // 只接收系统广播，targetSdk 34+ 无需指定导出标志。
         // 亮屏、解锁的广播不带数据，和带 package 数据的 PACKAGE_* 不能放进同一个过滤器
         // （过滤器一旦声明了数据 scheme，不带数据的广播就匹配不上），所以分两次注册同一个接收器。
@@ -116,15 +146,24 @@ class GuardService : Service() {
                 addAction(Intent.ACTION_USER_PRESENT)
             },
         )
+        runCatching {
+            accessibilityManager.addAccessibilityServicesStateChangeListener(
+                mainExecutor,
+                accessibilityStateListener,
+            )
+        }
         // 深度模式：规则一变就对齐系统的“暂停”状态；到锁定时段的开始/结束时刻也各对齐一次。
         LockStore.get(this).addListener(rulesChanged)
         rescheduleSync(0L)
+        if (foreground) updateNotifications()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        goForeground()
+        // 启动失败时 goForeground 已经 stopSelf；不要再用 START_STICKY 让系统反复拉起。
+        if (!goForeground()) return START_NOT_STICKY
         restartTicker()
         rescheduleSync(0L)
+        updateNotifications()
         ActivityStats.reportAlive(this)
         val now = System.currentTimeMillis()
         if (LockStore.get(this).all(now).any { it.isActiveAt(now) }) ActivityStats.reportActive(this)
@@ -135,9 +174,12 @@ class GuardService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
         handler.removeCallbacks(syncTask)
+        handler.removeCallbacks(alertTask)
+        runCatching { accessibilityManager.removeAccessibilityServicesStateChangeListener(accessibilityStateListener) }
         LockStore.get(this).removeListener(rulesChanged)
         runCatching { unregisterReceiver(resyncTrigger) }
         getSystemService(AlarmManager::class.java).cancel(syncAlarm)
+        runCatching { getSystemService(NotificationManager::class.java).cancel(ALERT_NOTIFICATION_ID) }
         if (instance === this) instance = null
         // 启动失败（startForeground 被拒 → stopSelf）会走到这里，把“已请求启动”一并撤掉。
         startRequested = false
@@ -150,24 +192,31 @@ class GuardService : Service() {
         super.onTaskRemoved(rootIntent)
     }
 
-    private fun goForeground() {
-        try {
+    private fun goForeground(): Boolean {
+        return try {
             // Android 14（API 34）起前台服务必须声明类型，且 specialUse 这个类型是 API 34 才有的。
             // Android 13 不认识它，也不要求类型，用两参数版本启动即可。
+            val connected = Permissions.isAccessibilityConnected()
+            val configured = Permissions.isAccessibilityConfigured(this)
+            val deepMode = DeepMode.isDeviceOwner(this)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
                     NOTIFICATION_ID,
-                    buildNotification(),
+                    buildNotification(connected, configured, deepMode),
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
                 )
             } else {
-                startForeground(NOTIFICATION_ID, buildNotification())
+                startForeground(NOTIFICATION_ID, buildNotification(connected, configured, deepMode))
             }
+            lastStartError = null
+            true
         } catch (error: Exception) {
             // 从后台启动前台服务被系统拒绝（ForegroundServiceStartNotAllowedException）等。
             // 不停掉的话，系统会在几秒后以“没有调用 startForeground”为由杀掉整个进程。
+            lastStartError = START_ERROR_FOREGROUND_FAILED
             Log.w(TAG, "guard: startForeground failed, stopping (${error.javaClass.simpleName}: ${error.message})")
             stopSelf()
+            false
         }
     }
 
@@ -200,33 +249,51 @@ class GuardService : Service() {
         }
     }
 
-    private fun postNotification(notification: Notification) {
-        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification) }
+    /**
+     * 更新常驻通知，并在“设置里还开着但服务确实断了”时补一条高优先级提醒。
+     * 深度模式（设备所有者）生效时不发“失效”提醒，因为锁定仍由系统执行。
+     */
+    private fun updateNotifications() {
+        val connected = Permissions.isAccessibilityConnected()
+        val configured = Permissions.isAccessibilityConfigured(this)
+        val deepMode = DeepMode.isDeviceOwner(this)
+        val manager = getSystemService(NotificationManager::class.java)
+        runCatching { manager.notify(NOTIFICATION_ID, buildNotification(connected, configured, deepMode)) }
+
+        val shouldAlert = configured && !connected && !deepMode
+        if (shouldAlert) {
+            // 等服务绑定稳定一下再提醒，避免开机或刚开启无障碍时的短暂“已配置但还没连上”误报。
+            if (!alertPostedForDisconnect && !alertPending) {
+                alertPending = true
+                handler.removeCallbacks(alertTask)
+                handler.postDelayed(alertTask, ALERT_GRACE_MILLIS)
+            }
+        } else {
+            handler.removeCallbacks(alertTask)
+            alertPending = false
+            alertPostedForDisconnect = false
+            runCatching { manager.cancel(ALERT_NOTIFICATION_ID) }
+        }
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(connected: Boolean, configured: Boolean, deepMode: Boolean): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.guard_channel_name), NotificationManager.IMPORTANCE_LOW),
         )
-        val accessibilityOn = Permissions.isAccessibilityEnabled(this)
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java).addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-            ),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        val (title, text) = when {
+            connected -> R.string.guard_notification_title to R.string.guard_notification_text_on
+            deepMode -> R.string.guard_notification_title_deep_mode to R.string.guard_notification_text_deep_mode_off
+            configured -> R.string.guard_notification_title_failed to R.string.guard_notification_text_disconnected
+            else -> R.string.guard_notification_title_failed to R.string.guard_notification_text_off
+        }
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_guard)
-            .setContentTitle(getString(R.string.guard_notification_title))
-            .setContentText(
-                getString(
-                    if (accessibilityOn) R.string.guard_notification_text_on else R.string.guard_notification_text_off,
-                ),
+            .setContentTitle(getString(title))
+            .setContentText(getString(text))
+            .setContentIntent(
+                if (connected) openAppPendingIntent() else accessibilitySettingsPendingIntent(),
             )
-            .setContentIntent(open)
             .setOngoing(true)
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -234,12 +301,44 @@ class GuardService : Service() {
             .build()
     }
 
+    private fun buildAlertNotification(): Notification =
+        Notification.Builder(this, ALERT_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_guard)
+            .setContentTitle(getString(R.string.guard_alert_title))
+            .setContentText(getString(R.string.guard_alert_text))
+            .setContentIntent(accessibilitySettingsPendingIntent())
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .build()
+
+    private fun openAppPendingIntent(): PendingIntent = PendingIntent.getActivity(
+        this,
+        0,
+        Intent(this, MainActivity::class.java).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+        ),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun accessibilitySettingsPendingIntent(): PendingIntent = PendingIntent.getActivity(
+        this,
+        1,
+        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     companion object {
         private const val TAG = "AppLocker"
         private const val CHANNEL_ID = "guard"
+        private const val ALERT_CHANNEL_ID = "guard_alert"
         private const val NOTIFICATION_ID = 1001
+        private const val ALERT_NOTIFICATION_ID = 1002
         private const val TICK_INTERVAL_MILLIS = 30_000L
+        private const val ALERT_GRACE_MILLIS = 5_000L
         private const val BOUNDARY_SLACK_MILLIS = 1000L
+        private const val START_ERROR_BACKGROUND = "background_restricted"
+        private const val START_ERROR_FOREGROUND_FAILED = "foreground_failed"
 
         @Volatile
         private var instance: GuardService? = null
@@ -249,8 +348,16 @@ class GuardService : Service() {
         @Volatile
         private var startRequested = false
 
+        // 上一次启动失败的原因（startForegroundService 被拒 / startForeground 抛异常）。
+        // 成功进入前台后清空，界面用它区分“没启动”和“为什么没启动”。
+        @Volatile
+        private var lastStartError: String? = null
+
         /** 服务是否正在运行（含已请求启动、马上就绪的那一瞬）。 */
         val isRunning: Boolean get() = instance != null || startRequested
+
+        /** 启动守护服务失败的原因；没有失败过（或后来启动成功）时为 null。 */
+        val startError: String? get() = lastStartError
 
         /**
          * 启动守护服务。条款未确认时直接不启动；调用方处在后台时系统可能拒绝
@@ -261,10 +368,12 @@ class GuardService : Service() {
             if (isRunning) return true
             return try {
                 startRequested = true
+                lastStartError = null
                 context.startForegroundService(Intent(context, GuardService::class.java))
                 true
             } catch (error: Exception) {
                 startRequested = false
+                lastStartError = START_ERROR_BACKGROUND
                 Log.w(TAG, "guard: start rejected (${error.javaClass.simpleName}: ${error.message})")
                 false
             }
@@ -276,7 +385,7 @@ class GuardService : Service() {
          */
         fun refreshNotification() {
             val service = instance ?: return
-            service.postNotification(service.buildNotification())
+            service.updateNotifications()
             service.restartTicker()
         }
     }

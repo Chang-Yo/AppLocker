@@ -132,10 +132,17 @@ class LockerChannels(
                     // 回到应用点“重新检测”时，正在生效的锁定要立刻暂停，而不是等下一次规则变化。
                     // 不是设备所有者时 sync 立刻返回，没有额外开销。
                     DeepMode.sync(activity)
+                    val accessibilityConfigured = Permissions.isAccessibilityConfigured(activity)
+                    val accessibilityConnected = Permissions.isAccessibilityConnected()
                     result.success(
                         mapOf(
-                            "accessibility" to Permissions.isAccessibilityEnabled(activity),
+                            // accessibility 保留为“真正可用”（服务已连接），兼容旧字段；
+                            // 界面用拆开的两个字段区分“开关开着”和“服务真的在跑”。
+                            "accessibility" to accessibilityConnected,
+                            "accessibilityConfigured" to accessibilityConfigured,
+                            "accessibilityConnected" to accessibilityConnected,
                             "guardRunning" to GuardService.isRunning,
+                            "guardStartError" to GuardService.startError,
                             "batteryExempt" to Permissions.isIgnoringBatteryOptimizations(activity),
                             "notificationsEnabled" to Permissions.areNotificationsEnabled(activity),
                             "deviceAdmin" to DeepMode.isAdminActive(activity),
