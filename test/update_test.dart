@@ -5,6 +5,7 @@ import 'package:app_locker/src/data/update_info.dart';
 import 'package:app_locker/src/state/update_controller.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 版本信息的解析与比较，以及“检查 → 授权 → 下载 → 交给安装器”的完整流程。
 /// 服务器用本机的 HttpServer 代替，原生通道用假实现代替。
@@ -79,6 +80,7 @@ void main() {
     setUp(() async {
       // flutter_test 默认把所有 HTTP 请求拦下来返回 400；这里要真的连本机服务器。
       HttpOverrides.global = null;
+      SharedPreferences.setMockInitialValues({});
       manifestBody = '{"version":"1.0.1","notes":"测试更新"}';
       canInstall = true;
       slowApk = false;
@@ -158,6 +160,118 @@ void main() {
       );
     });
 
+    test('后台检查发现新版本：置起自动提示标记，自己不下载', () async {
+      final controller = UpdateController(
+        LockerApi(),
+        manifestUrl: 'http://127.0.0.1:${server.port}/download/latest.json',
+      );
+      await controller.autoCheck();
+
+      expect(controller.currentVersion, '1.0.0');
+      expect(controller.stage, UpdateStage.available);
+      expect(controller.autoPromptPending, isTrue);
+      expect(calls.where((call) => call.method == 'install'), isEmpty);
+      expect(controller.progress, 0, reason: '用户还没确认，不能开始下载');
+    });
+
+    test('后台检查已是最新：显示 upToDate，不弹提示', () async {
+      manifestBody = '{"version":"1.0.0"}';
+      final controller = await newController();
+      await controller.autoCheck();
+
+      expect(controller.stage, UpdateStage.upToDate);
+      expect(controller.autoPromptPending, isFalse);
+    });
+
+    test('后台检查失败保持安静，而且一次打开只检查一次', () async {
+      manifestBody = 'hello';
+      final controller = await newController();
+      await controller.autoCheck();
+
+      expect(controller.stage, UpdateStage.idle);
+      expect(controller.message, isEmpty);
+      expect(controller.autoPromptPending, isFalse);
+
+      // 同一进程里再调用不会重新检查（下次打开应用才会再试）。
+      manifestBody = '{"version":"1.0.1"}';
+      await controller.autoCheck();
+      expect(controller.stage, UpdateStage.idle);
+    });
+
+    test('以后再说：同一版本 6 小时内不弹提示，过期后回到前台重新提示', () async {
+      var now = DateTime(2026, 12, 24, 10);
+      final controller = UpdateController(
+        LockerApi(),
+        manifestUrl: 'http://127.0.0.1:${server.port}/download/latest.json',
+        now: () => now,
+      );
+      await controller.autoCheck();
+      expect(controller.autoPromptPending, isTrue);
+
+      await controller.snoozeAutoPrompt();
+      expect(controller.autoPromptPending, isFalse);
+
+      now = now.add(const Duration(hours: 5));
+      await controller.recheckOnResume();
+      expect(controller.stage, UpdateStage.available);
+      expect(controller.autoPromptPending, isFalse);
+
+      now = now.add(const Duration(hours: 1, minutes: 1));
+      await controller.recheckOnResume();
+      expect(controller.stage, UpdateStage.available);
+      expect(controller.autoPromptPending, isTrue);
+    });
+
+    test('静默记录保存到本机，重启应用后 6 小时内仍然不弹', () async {
+      final now = DateTime(2026, 12, 24, 10);
+      final first = UpdateController(
+        LockerApi(),
+        manifestUrl: 'http://127.0.0.1:${server.port}/download/latest.json',
+        now: () => now,
+      );
+      await first.autoCheck();
+      await first.snoozeAutoPrompt();
+
+      final restarted = UpdateController(
+        LockerApi(),
+        manifestUrl: 'http://127.0.0.1:${server.port}/download/latest.json',
+        now: () => now,
+      );
+      await restarted.autoCheck();
+      expect(restarted.stage, UpdateStage.available);
+      expect(restarted.autoPromptPending, isFalse);
+    });
+
+    test('静默只针对点过“以后再说”的版本，服务器出了更新版本照样提示', () async {
+      var now = DateTime(2026, 12, 24, 10);
+      final controller = UpdateController(
+        LockerApi(),
+        manifestUrl: 'http://127.0.0.1:${server.port}/download/latest.json',
+        now: () => now,
+      );
+      await controller.autoCheck();
+      await controller.snoozeAutoPrompt();
+
+      manifestBody = '{"version":"1.0.2","notes":"更新的版本"}';
+      await controller.recheckOnResume();
+
+      expect(controller.stage, UpdateStage.available);
+      expect(controller.update?.version, '1.0.2');
+      expect(controller.autoPromptPending, isTrue);
+    });
+
+    test('回到前台时会重新检查有没有新版本', () async {
+      manifestBody = '{"version":"1.0.0"}';
+      final controller = await newController();
+      await controller.autoCheck();
+      expect(controller.stage, UpdateStage.upToDate);
+
+      manifestBody = '{"version":"1.0.1"}';
+      await controller.recheckOnResume();
+      expect(controller.stage, UpdateStage.available);
+      expect(controller.autoPromptPending, isTrue);
+    });
+
     test('服务器版本不比本机新：upToDate', () async {
       manifestBody = '{"version":"1.0.0"}';
       final controller = await newController();
@@ -216,6 +330,11 @@ void main() {
       expect(controller.stage, UpdateStage.needPermission);
       expect(calls.where((call) => call.method == 'install'), isEmpty,
           reason: '没权限时不应该下载、更不应该去安装');
+      expect(
+        calls.where((call) => call.method == 'openInstallPermissionSettings'),
+        hasLength(1),
+        reason: '没有安装权限时直接打开系统设置页，允许后回来自动继续',
+      );
 
       // 用户去系统设置里打开了开关，然后回到应用。
       canInstall = true;
@@ -227,6 +346,29 @@ void main() {
           reason: '下载下来的文件要和服务器上的逐字节一致');
       final install = calls.singleWhere((call) => call.method == 'install');
       expect(install.arguments, {'path': downloadedPath()});
+    });
+
+    test('点击更新后自动下载，下载完成后立刻交给系统安装器', () async {
+      final controller = await newController();
+      await controller.check();
+      expect(controller.stage, UpdateStage.available);
+
+      await controller.startUpdate();
+
+      expect(controller.stage, UpdateStage.installing);
+      expect(controller.progress, 1);
+      expect(File(downloadedPath()).readAsBytesSync(), apkBytes);
+      final install = calls.singleWhere((call) => call.method == 'install');
+      expect(install.arguments, {'path': downloadedPath()});
+    });
+
+    test('开始更新会清掉自动提示标记', () async {
+      final controller = await newController();
+      await controller.autoCheck();
+      expect(controller.autoPromptPending, isTrue);
+
+      await controller.startUpdate();
+      expect(controller.autoPromptPending, isFalse);
     });
 
     test('下载到一半取消：回到 available，半截文件被删掉', () async {

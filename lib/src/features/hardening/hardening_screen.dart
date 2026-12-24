@@ -95,6 +95,7 @@ class HardeningScreen extends StatelessWidget {
                 on: permissions.deviceOwner,
                 onLabel: '已开启',
                 offLabel: '未开启',
+                warning: true,
                 detail: _deepModeDetail,
               ),
             ],
@@ -553,6 +554,7 @@ class _HardeningTile extends StatelessWidget {
     required this.onLabel,
     required this.offLabel,
     required this.detail,
+    this.warning = false,
   });
 
   final IconData icon;
@@ -562,6 +564,9 @@ class _HardeningTile extends StatelessWidget {
   final String onLabel;
   final String offLabel;
   final void Function(BuildContext context) detail;
+
+  /// 高危操作：在名称旁边显示一个警告图标。
+  final bool warning;
 
   @override
   Widget build(BuildContext context) {
@@ -583,7 +588,22 @@ class _HardeningTile extends StatelessWidget {
           color: on ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
         ),
       ),
-      title: Text(title, style: theme.textTheme.titleSmall),
+      title: Row(
+        children: [
+          Flexible(child: Text(title, style: theme.textTheme.titleSmall)),
+          if (warning) ...[
+            const SizedBox(width: 6),
+            Tooltip(
+              message: '高危操作，请先了解风险',
+              child: Icon(
+                Icons.warning_amber_rounded,
+                size: 18,
+                color: scheme.error,
+              ),
+            ),
+          ],
+        ],
+      ),
       subtitle: Text(
         subtitle,
         style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline),

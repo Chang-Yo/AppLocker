@@ -76,7 +76,7 @@ performGlobalAction(HOME) 送回桌面
 
 ## 反馈、更新与统计的数据路径
 
-- **检查更新与反馈**由 Flutter 侧发起：`UpdateController` 读取版本信息、下载安装包；`FeedbackController` 调用 `FeedbackApi` 提交反馈和查询回复，本地记录保存在 SharedPreferences。
+- **检查更新与反馈**由 Flutter 侧发起：确认条款后，`RootScreen` 在打开应用及从后台回到前台时触发 `UpdateController` 在后台检查版本信息，发现新版本时在前台弹出提示框；用户确认后下载安装包并交给系统安装器。“以后再说”把版本号和 6 小时后的时间存进本机 SharedPreferences，静默期内同一版本不再自动提示。`FeedbackController` 调用 `FeedbackApi` 提交反馈和查询回复，本地记录保存在 SharedPreferences。
 - **匿名统计**由原生 `ActivityStats` 在后台执行，不依赖 Flutter 进程：调试包向 `http://127.0.0.1:8793` 上报（需 `adb reverse`），发布包向 `https://applocker.changyo.me` 上报。开关状态和当天随机编号保存在 SharedPreferences `app_locker_activity`，未确认当前条款或开关关闭时不会发送。
 - **官网与后端服务**（下载分发、R2 版本同步、反馈接收与存储、匿名统计接收与汇总）不在本仓库中，单独维护。
 

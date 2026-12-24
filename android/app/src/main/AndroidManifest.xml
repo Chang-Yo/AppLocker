@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 深度模式：到锁定时段的开始/结束时刻精确唤醒（用户可在系统设置“闹钟和提醒”里开关；拿不到就用不精确的闹钟）。 -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- 检查更新：读 applocker.changyo.me 上的版本信息、下载安装包。只在用户主动点“检查更新”之后联网，不上传任何数据。 -->
+    <!-- 联网：检查更新（确认条款后打开应用及回到前台时自动读取版本信息、手动检查、用户确认后下载安装包）、提交/查询反馈、匿名统计上报。 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 安装更新包：需要用户在系统设置里允许“安装未知应用”（只针对 AppLocker），之后系统安装器还会再让用户确认一次。 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

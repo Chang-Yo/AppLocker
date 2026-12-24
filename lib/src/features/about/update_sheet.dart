@@ -5,6 +5,7 @@ import '../../state/update_controller.dart';
 
 /// 发现新版本时从底部浮起的面板：用户确认 → 下载 → 交给系统安装器。
 Future<void> showUpdateSheet(BuildContext context) {
+  context.read<UpdateController>().setUpdateSheetVisible(true);
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -12,6 +13,62 @@ Future<void> showUpdateSheet(BuildContext context) {
     isScrollControlled: true,
     builder: (_) => const SingleChildScrollView(child: UpdateSheet()),
   );
+}
+
+/// 自动检查发现新版本时弹出的提示框。返回 true 表示用户选择立即更新。
+Future<bool> showUpdatePrompt(BuildContext context) async {
+  final update = context.read<UpdateController>();
+  final info = update.update;
+  if (info == null) return false;
+  return await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      final theme = Theme.of(dialogContext);
+      return AlertDialog(
+        icon: Icon(Icons.system_update, color: theme.colorScheme.primary),
+        title: Text('发现新版本 v${info.version}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (update.currentVersion.isNotEmpty) ...[
+                Text(
+                  '当前版本 v${update.currentVersion}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.outline,
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (info.notes.isNotEmpty) ...[
+                Text(info.notes),
+                const SizedBox(height: 12),
+              ],
+              Text(
+                '下载完成后会自动打开系统安装器，安装时仍需在系统界面确认。',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.outline,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('以后再说'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('下载更新'),
+          ),
+        ],
+      );
+    },
+  ) ??
+      false;
 }
 
 class UpdateSheet extends StatefulWidget {
@@ -35,6 +92,7 @@ class _UpdateSheetState extends State<UpdateSheet> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _update.removeListener(_onChanged);
+    _update.onUpdateSheetClosed();
     super.dispose();
   }
 
@@ -49,6 +107,12 @@ class _UpdateSheetState extends State<UpdateSheet> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _update.onResume();
+  }
+
+  /// “以后再说”：记录同一版本 6 小时内不再自动提示，然后关掉面板。
+  Future<void> _snoozeAndClose() async {
+    await _update.snoozeAutoPrompt();
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -119,7 +183,7 @@ class _UpdateSheetState extends State<UpdateSheet> with WidgetsBindingObserver {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _snoozeAndClose,
                     child: const Text('以后再说'),
                   ),
                 ),
@@ -148,7 +212,7 @@ class _UpdateSheetState extends State<UpdateSheet> with WidgetsBindingObserver {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _snoozeAndClose,
                     child: const Text('以后再说'),
                   ),
                 ),

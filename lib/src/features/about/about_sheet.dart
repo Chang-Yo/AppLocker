@@ -45,6 +45,8 @@ class AboutSheet extends StatelessWidget {
   /// （不用屏幕底部的提示条：它会被这个浮层本身挡住。）
   Future<void> _checkForUpdates(BuildContext context) async {
     final update = context.read<UpdateController>();
+    // 用户手动检查时，不再同时弹出启动时自动检查留下的提示框。
+    update.clearAutoPrompt();
     await update.check();
     if (update.stage == UpdateStage.available && context.mounted) {
       showUpdateSheet(context);

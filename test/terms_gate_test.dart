@@ -8,6 +8,7 @@ import 'package:app_locker/src/state/feedback_controller.dart';
 import 'package:app_locker/src/state/lock_controller.dart';
 import 'package:app_locker/src/state/permission_controller.dart';
 import 'package:app_locker/src/state/terms_controller.dart';
+import 'package:app_locker/src/state/update_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +64,13 @@ void main() {
       const MethodChannel('app_locker/events'),
       (call) async => null,
     );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('app_locker/updates'),
+      (call) async {
+        if (call.method == 'version') return '1.0.0';
+        return null;
+      },
+    );
   });
 
   Widget buildApp() {
@@ -83,6 +91,9 @@ void main() {
         ),
         ChangeNotifierProvider(
           create: (_) => FeedbackController(api),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => UpdateController(api)..load(),
         ),
       ],
       child: const AppLockerApp(),

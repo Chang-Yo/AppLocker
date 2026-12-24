@@ -13,8 +13,9 @@ object Terms {
      * 当前条款的版本。
      * 2：锁定不能再解除或修改，只能等它到期或卸载 AppLocker。
      * 3：新增匿名使用统计（安装存活 / 活跃使用，可在“关于”页底部关闭）。
+     * 4：打开应用及回到前台时自动检查更新（只读取版本信息，下载前仍需用户确认）。
      */
-    const val VERSION = 3
+    const val VERSION = 4
 
     private const val PREFS_NAME = "app_locker_store"
     private const val KEY_ACCEPTED_VERSION = "terms_accepted_version"

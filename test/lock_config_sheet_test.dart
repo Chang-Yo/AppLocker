@@ -225,6 +225,22 @@ void main() {
     expect(find.byType(LockConfigSheet), findsOneWidget);
   });
 
+  testWidgets('加固页的深度模式一行带高危警告图标', (tester) async {
+    await pumpApp(tester, home: const HardeningScreen());
+
+    final tile = find.ancestor(
+      of: find.text('深度模式'),
+      matching: find.byType(ListTile),
+    );
+    expect(
+      find.descendant(
+        of: tile,
+        matching: find.byIcon(Icons.warning_amber_rounded),
+      ),
+      findsOneWidget,
+    );
+  });
+
   group('加固页的“退出深度模式”', () {
     Future<void> openDeepModeDetail(WidgetTester tester) async {
       await tester.tap(find.text('深度模式'));

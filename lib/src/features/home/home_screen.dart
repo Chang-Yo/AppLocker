@@ -205,17 +205,6 @@ class _StatusHeader extends StatelessWidget {
                 await permissions.refresh();
               },
             ),
-          if (!permissions.deviceOwner)
-            _HintRow(
-              icon: Icons.admin_panel_settings_outlined,
-              text: '尚未加固',
-              action: '去加固',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (context) => const HardeningScreen(),
-                ),
-              ),
-            ),
           const SizedBox(height: 6),
         ],
       ),
