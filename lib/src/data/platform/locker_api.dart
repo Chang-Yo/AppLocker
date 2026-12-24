@@ -6,20 +6,32 @@ import '../lock_rule.dart';
 /// 权限与守护状态快照。
 class PermissionSnapshot {
   const PermissionSnapshot({
-    required this.accessibility,
+    required this.accessibilityConfigured,
+    required this.accessibilityConnected,
     required this.guardRunning,
     required this.batteryExempt,
     required this.notificationsEnabled,
+    this.guardStartError,
     this.deviceAdmin = false,
     this.deviceOwner = false,
     this.activityStatsEnabled = true,
   });
 
-  /// 无障碍服务是否已开启。普通模式下拦截由它执行。
-  final bool accessibility;
+  /// 系统设置里的无障碍开关是否开着（含启用列表里有 AppLocker）。
+  /// 只代表“已配置”，不代表服务真的连上了。
+  final bool accessibilityConfigured;
+
+  /// 无障碍服务此刻是否真的被系统绑定并运行（只有这时拦截才生效）。
+  final bool accessibilityConnected;
+
+  /// 无障碍服务是否真正可用（以服务已连接为准）。
+  bool get accessibility => accessibilityConnected;
 
   /// 守护服务（前台服务）是否正在运行。它不负责拦截，只负责让进程不被系统回收。
   final bool guardRunning;
+
+  /// 上一次守护服务启动失败的原因（原生侧返回的短代码）；正常时为 null。
+  final String? guardStartError;
 
   /// 电池优化是否已对本应用关闭。没关闭的话，部分系统的“一键清理”会把 AppLocker 杀掉。
   final bool batteryExempt;
@@ -60,8 +72,9 @@ class TermsStatus {
 class LockerApi {
   static const MethodChannel _locks = MethodChannel('app_locker/locks');
   static const MethodChannel _apps = MethodChannel('app_locker/apps');
-  static const MethodChannel _permissions =
-      MethodChannel('app_locker/permissions');
+  static const MethodChannel _permissions = MethodChannel(
+    'app_locker/permissions',
+  );
   static const MethodChannel _terms = MethodChannel('app_locker/terms');
   static const EventChannel _events = EventChannel('app_locker/events');
   static const MethodChannel _updates = MethodChannel('app_locker/updates');
@@ -102,12 +115,22 @@ class LockerApi {
       _apps.invokeMethod<Uint8List>('getIcon', {'packageName': packageName});
 
   Future<PermissionSnapshot> getPermissionStatus() async {
-    final raw = await _permissions
-            .invokeMapMethod<Object?, Object?>('getStatus') ??
+    final raw =
+        await _permissions.invokeMapMethod<Object?, Object?>('getStatus') ??
         const {};
+    final legacyAccessibility = raw['accessibility'] == true;
+    final hasSplitFields =
+        raw.containsKey('accessibilityConfigured') ||
+        raw.containsKey('accessibilityConnected');
     return PermissionSnapshot(
-      accessibility: raw['accessibility'] == true,
+      accessibilityConfigured: hasSplitFields
+          ? raw['accessibilityConfigured'] == true
+          : legacyAccessibility,
+      accessibilityConnected: hasSplitFields
+          ? raw['accessibilityConnected'] == true
+          : legacyAccessibility,
       guardRunning: raw['guardRunning'] == true,
+      guardStartError: raw['guardStartError']?.toString(),
       batteryExempt: raw['batteryExempt'] == true,
       notificationsEnabled: raw['notificationsEnabled'] == true,
       deviceAdmin: raw['deviceAdmin'] == true,
@@ -118,7 +141,8 @@ class LockerApi {
 
   /// 打开或关闭匿名的每日使用统计，返回原生侧保存后的状态。
   Future<bool> setActivityStatsEnabled(bool enabled) async =>
-      await _permissions.invokeMethod<bool>('setActivityStats', enabled) ?? enabled;
+      await _permissions.invokeMethod<bool>('setActivityStats', enabled) ??
+      enabled;
 
   Future<void> openAccessibilitySettings() =>
       _permissions.invokeMethod<void>('openAccessibilitySettings');
@@ -166,8 +190,7 @@ class LockerApi {
   /// 应用被安装/卸载/覆盖安装时发出的 "packagesChanged" 事件。
   Stream<String> packageEvents() => _events
       .receiveBroadcastStream()
-      .map((event) =>
-          event is Map ? (event['type']?.toString() ?? '') : '')
+      .map((event) => event is Map ? (event['type']?.toString() ?? '') : '')
       .where((type) => type.isNotEmpty);
 
   // ---- 应用内更新 ----

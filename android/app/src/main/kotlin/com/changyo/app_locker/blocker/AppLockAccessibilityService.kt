@@ -79,6 +79,8 @@ class AppLockAccessibilityService : AccessibilityService() {
         scheduleTimeCheck()
         GuardService.ensureRunning(this)
         GuardService.refreshNotification()
+        // 进程或服务重连时，被锁应用可能已经在前台：立刻判断一次，不等 15 秒心跳。
+        evaluate("service-connected")
         Log.i(TAG, "service connected")
     }
 

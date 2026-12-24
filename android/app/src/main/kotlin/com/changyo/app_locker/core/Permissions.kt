@@ -23,9 +23,18 @@ object Permissions {
     private fun serviceComponent(context: Context): ComponentName =
         ComponentName(context, AppLockAccessibilityService::class.java)
 
-    /** 无障碍服务是否已在系统设置中开启（服务正在运行也算）。 */
-    fun isAccessibilityEnabled(context: Context): Boolean {
-        if (AppLockAccessibilityService.isConnected()) return true
+    /**
+     * 无障碍服务是否已在系统设置中开启。只看设置里的开关和启用列表，
+     * **不代表服务真的连上了**：进程被杀或被厂商安全管控移除绑定后，
+     * 这个列表里可能暂时还留着 AppLocker 的条目。
+     */
+    fun isAccessibilityConfigured(context: Context): Boolean {
+        val masterEnabled = Settings.Secure.getInt(
+            context.contentResolver,
+            Settings.Secure.ACCESSIBILITY_ENABLED,
+            0,
+        ) == 1
+        if (!masterEnabled) return false
         val enabledList = Settings.Secure.getString(
             context.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
@@ -35,6 +44,9 @@ object Permissions {
             ComponentName.unflattenFromString(entry) == target
         }
     }
+
+    /** 无障碍服务此刻是否真的被系统绑定并运行（只有这时拦截才生效）。 */
+    fun isAccessibilityConnected(): Boolean = AppLockAccessibilityService.isConnected()
 
     /** 跳到系统的无障碍页面；优先直达本服务那一页。 */
     fun openAccessibilitySettings(context: Context) {

@@ -26,9 +26,12 @@
         <property
             android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
             android:value="Keeps the app-lock accessibility service process alive so locked apps stay blocked" />
+        <!-- 不出现在最近任务里：部分国产系统把“划掉最近任务”实现成强行停止应用，
+             会连带关闭无障碍服务；通知栏的常驻通知和桌面图标仍然可以打开它。 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:excludeFromRecents="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"

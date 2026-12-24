@@ -44,14 +44,22 @@ class HardeningScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
               '让 AppLocker 更难被系统清理或顺手关掉。',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.outline),
             ),
           ),
           const SizedBox(height: 16),
           _Group(
             tiles: [
+              _HardeningTile(
+                icon: Icons.accessibility_new,
+                title: '无障碍服务',
+                subtitle: '拦截被锁应用',
+                on: permissions.accessibilityConnected,
+                onLabel: '运行中',
+                offLabel: permissions.accessibilityConfigured ? '未连接' : '未开启',
+                detail: _accessibilityDetail,
+              ),
               _HardeningTile(
                 icon: Icons.shield_moon_outlined,
                 title: '守护服务',
@@ -109,6 +117,51 @@ class HardeningScreen extends StatelessWidget {
   //
   // 面板内容都在 builder（构建期）里读状态，这样面板开着时状态一变，内容跟着刷新。
 
+  void _accessibilityDetail(BuildContext context) {
+    showHardeningSheet(
+      context,
+      icon: Icons.accessibility_new,
+      title: '无障碍服务',
+      builder: (sheetContext) {
+        final permissions = sheetContext.watch<PermissionController>();
+        final connected = permissions.accessibilityConnected;
+        final configured = permissions.accessibilityConfigured;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _sheetHeader(
+              sheetContext,
+              on: connected,
+              onLabel: '运行中',
+              offLabel: configured ? '未连接' : '未开启',
+            ),
+            if (configured && !connected)
+              const _Bullet(
+                '系统设置里的开关还开着，但服务没有真正连上，普通模式下拦截不会生效。通常是系统清理、后台限制或安全管控把它停掉了。',
+              )
+            else if (!connected)
+              const _Bullet('普通模式靠它盖住被锁应用；未开启时只能靠深度模式（如果已开启）。'),
+            const _Bullet('识别屏幕上的窗口属于哪个应用，并盖住被锁应用；不读取窗口里的文字和控件。'),
+            const _Bullet('如果过一会儿又断开，请检查电池优化、自启动和手机管家的风险管控。'),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: connected
+                  ? null
+                  : () async {
+                      final controller = sheetContext
+                          .read<PermissionController>();
+                      Navigator.of(sheetContext).pop();
+                      await controller.openAccessibilitySettings();
+                    },
+              icon: Icon(connected ? Icons.check : Icons.open_in_new),
+              label: Text(connected ? '已开启' : '前往系统设置开启'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _guardDetail(BuildContext context) {
     showHardeningSheet(
       context,
@@ -116,6 +169,12 @@ class HardeningScreen extends StatelessWidget {
       title: '守护服务',
       builder: (sheetContext) {
         final permissions = sheetContext.watch<PermissionController>();
+        final errorText = switch (permissions.guardStartError) {
+          'background_restricted' => '上一次启动被系统拒绝：Android 不允许后台应用启动前台服务。请让 AppLocker 保持在前台再点重试，并检查电池优化、自启动设置。',
+          'foreground_failed' =>
+            '上一次启动失败：系统没有允许守护服务进入前台。请再点一次重试；如果仍然失败，请检查通知权限和系统后台限制。',
+          _ => null,
+        };
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -125,9 +184,13 @@ class HardeningScreen extends StatelessWidget {
               onLabel: '运行中',
               offLabel: '未运行',
             ),
-            const _Bullet('常驻后台：系统不回收，划掉任务也继续运行。'),
+            const _Bullet(
+              '原生 Android 上划掉最近任务也会继续运行；部分国产系统会把划掉任务当成强行停止，不要用它来结束 AppLocker。',
+            ),
             const _Bullet('通知栏常驻一条“AppLocker 守护中”；通知不见了，说明守护已停。'),
             const _Bullet('打开主界面时自动启动，重启手机后也会自动启动。'),
+            if (!permissions.guardRunning && errorText != null)
+              _Bullet(errorText),
             if (!permissions.guardRunning) ...[
               const SizedBox(height: 16),
               FilledButton.icon(
@@ -174,7 +237,8 @@ class HardeningScreen extends StatelessWidget {
                   ? null
                   : () async {
                       // 先取好要用的东西再关面板：pop 之后这个 context 就不能用了。
-                      final controller = sheetContext.read<PermissionController>();
+                      final controller = sheetContext
+                          .read<PermissionController>();
                       Navigator.of(sheetContext).pop();
                       await controller.requestBatteryExemption();
                       await controller.refresh();
@@ -216,9 +280,13 @@ class HardeningScreen extends StatelessWidget {
                 await controller.openNotificationSettings();
               },
               icon: Icon(
-                permissions.notificationsEnabled ? Icons.check : Icons.open_in_new,
+                permissions.notificationsEnabled
+                    ? Icons.check
+                    : Icons.open_in_new,
               ),
-              label: Text(permissions.notificationsEnabled ? '已开启' : '前往系统设置开启'),
+              label: Text(
+                permissions.notificationsEnabled ? '已开启' : '前往系统设置开启',
+              ),
             ),
           ],
         );
@@ -251,7 +319,8 @@ class HardeningScreen extends StatelessWidget {
               onPressed: permissions.deviceAdmin
                   ? null
                   : () async {
-                      final controller = sheetContext.read<PermissionController>();
+                      final controller = sheetContext
+                          .read<PermissionController>();
                       Navigator.of(sheetContext).pop();
                       await controller.requestDeviceAdmin();
                       await controller.refresh();
@@ -288,11 +357,15 @@ class HardeningScreen extends StatelessWidget {
             const _Bullet('前提：设备上没有其他设备所有者，也没有已登录的账号。'),
             if (on) ...[
               if (locks.isEmpty)
-                const _Bullet('AppLocker 打不开时，被暂停的应用会一直暂停，只能用电脑执行下面的命令退出。拿不准就别开。')
+                const _Bullet(
+                  'AppLocker 打不开时，被暂停的应用会一直暂停，只能用电脑执行下面的命令退出。拿不准就别开。',
+                )
               else if (locks.any((rule) => rule.mode == LockMode.daily))
                 const _Bullet('有“每日重复”的锁定，它不会到期：不能在这里退出深度模式，只能用电脑执行下面的命令。')
               else
-                _Bullet('还有 ${locks.length} 个锁定没到期，到期前不能在这里退出深度模式；等不及就用电脑执行下面的命令。'),
+                _Bullet(
+                  '还有 ${locks.length} 个锁定没到期，到期前不能在这里退出深度模式；等不及就用电脑执行下面的命令。',
+                ),
             ],
             const SizedBox(height: 12),
             _commandBox(
@@ -351,9 +424,7 @@ class HardeningScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            const Text(
-              'AppLocker 不再是设备所有者，设备管理器一并停用；之后锁定只靠无障碍服务拦截。',
-            ),
+            const Text('AppLocker 不再是设备所有者，设备管理器一并停用；之后锁定只靠无障碍服务拦截。'),
             const SizedBox(height: 20),
             Row(
               children: [
@@ -475,9 +546,8 @@ Widget _commandBox(
         borderRadius: BorderRadius.circular(12),
         onTap: () {
           Clipboard.setData(ClipboardData(text: command));
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('已复制到剪贴板。')),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('已复制到剪贴板。')));
         },
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -490,8 +560,9 @@ Widget _commandBox(
                   children: [
                     Text(
                       label,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -505,7 +576,11 @@ Widget _commandBox(
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(Icons.copy_outlined, size: 18, color: scheme.onSurfaceVariant),
+              Icon(
+                Icons.copy_outlined,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
             ],
           ),
         ),
@@ -625,7 +700,11 @@ class _HardeningTile extends StatelessWidget {
 
 /// 状态小标签：开启时用主色容器，关闭时灰色。
 class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.on, required this.onLabel, required this.offLabel});
+  const _StatusPill({
+    required this.on,
+    required this.onLabel,
+    required this.offLabel,
+  });
 
   final bool on;
   final String onLabel;
@@ -643,8 +722,8 @@ class _StatusPill extends StatelessWidget {
       child: Text(
         on ? onLabel : offLabel,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: on ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
-            ),
+          color: on ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+        ),
       ),
     );
   }

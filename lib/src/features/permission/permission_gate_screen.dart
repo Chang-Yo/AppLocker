@@ -14,7 +14,10 @@ class PermissionGateScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final permissions = context.watch<PermissionController>();
-    final accessibilityOn = permissions.accessibilityEnabled;
+    final accessibilityOn = permissions.accessibilityConnected;
+    final accessibilityConfigured = permissions.accessibilityConfigured;
+    final accessibilityDisconnected =
+        accessibilityConfigured && !accessibilityOn;
     final batteryOn = permissions.batteryExempt;
     final notificationsOn = permissions.notificationsEnabled;
 
@@ -23,21 +26,24 @@ class PermissionGateScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
           children: [
-            Icon(
-              Icons.security,
-              size: 64,
-              color: theme.colorScheme.primary,
-            ),
+            Icon(Icons.security, size: 64, color: theme.colorScheme.primary),
             const SizedBox(height: 16),
             Text(
-              accessibilityOn ? '无障碍服务已开启' : '需要开启无障碍服务',
+              accessibilityOn
+                  ? '无障碍服务已开启'
+                  : accessibilityDisconnected
+                  ? '无障碍服务已开启，但没有连上'
+                  : '需要开启无障碍服务',
               textAlign: TextAlign.center,
               style: theme.textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
             Text(
-              '无障碍服务是 Android 留给应用锁类工具的唯一入口：'
-              'AppLocker 用它认出被锁定的应用，并把它们盖住。',
+              accessibilityDisconnected
+                  ? '系统设置里的开关还开着，但服务没有真正运行，当前拦截不会生效。'
+                        '通常是系统清理、后台限制或安全管控把它停掉了。'
+                  : '无障碍服务是 Android 留给应用锁类工具的唯一入口：'
+                        'AppLocker 用它认出被锁定的应用，并把它们盖住。',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -48,7 +54,11 @@ class PermissionGateScreen extends StatelessWidget {
             _SectionCard(
               icon: Icons.accessibility_new,
               title: '无障碍服务',
-              statusLabel: accessibilityOn ? '已开启' : '未开启',
+              statusLabel: accessibilityOn
+                  ? '运行中'
+                  : accessibilityDisconnected
+                  ? '已开启但未连接'
+                  : '未开启',
               statusOn: accessibilityOn,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,11 +66,19 @@ class PermissionGateScreen extends StatelessWidget {
                   const _BulletLine('识别屏幕上的窗口属于哪个应用，并盖住被锁应用（不读取任何文字和控件）'),
                   const _BulletLine('多任务、分屏、画中画里打开被锁应用，一样拦截'),
                   const _BulletLine('锁定记录只保存在本机，不上传'),
+                  if (accessibilityDisconnected) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '处理办法：回到系统设置，把 AppLocker 的无障碍开关关掉再打开。'
+                      '如果过一会儿又断开，请检查电池优化、自启动和手机管家的风险管控。',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.error,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
-                  Text(
-                    '开启步骤',
-                    style: theme.textTheme.labelLarge,
-                  ),
+                  Text('开启步骤', style: theme.textTheme.labelLarge),
                   const SizedBox(height: 6),
                   const _NumberedLine(1, '点击下方按钮进入系统无障碍设置页'),
                   const _NumberedLine(2, '在列表里找到 AppLocker，打开开关（部分机型会弹出系统确认框）'),
@@ -78,10 +96,16 @@ class PermissionGateScreen extends StatelessWidget {
                     onPressed: accessibilityOn
                         ? null
                         : () => context
-                            .read<PermissionController>()
-                            .openAccessibilitySettings(),
+                              .read<PermissionController>()
+                              .openAccessibilitySettings(),
                     icon: const Icon(Icons.open_in_new),
-                    label: Text(accessibilityOn ? '已开启' : '前往系统设置开启'),
+                    label: Text(
+                      accessibilityOn
+                          ? '已开启'
+                          : accessibilityDisconnected
+                          ? '前往系统设置重新开启'
+                          : '前往系统设置开启',
+                    ),
                   ),
                   if (!accessibilityOn)
                     TextButton(
@@ -89,12 +113,17 @@ class PermissionGateScreen extends StatelessWidget {
                         final messenger = ScaffoldMessenger.of(context);
                         await context.read<PermissionController>().refresh();
                         if (!context.mounted) return;
-                        if (!context
-                            .read<PermissionController>()
-                            .accessibilityEnabled) {
-                          messenger.showSnackBar(const SnackBar(
-                            content: Text('还没有检测到服务开启。请确认在系统设置里打开了 AppLocker 的开关。'),
-                          ));
+                        final latest = context.read<PermissionController>();
+                        if (!latest.accessibilityConnected) {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                latest.accessibilityConfigured
+                                    ? '系统设置里的开关还开着，但服务还没有连上。请把 AppLocker 的无障碍开关关掉再打开。'
+                                    : '还没有检测到服务开启。请确认在系统设置里打开了 AppLocker 的开关。',
+                              ),
+                            ),
+                          );
                         }
                       },
                       child: const Text('已开启？点此重新检测'),
@@ -119,8 +148,8 @@ class PermissionGateScreen extends StatelessWidget {
                     onPressed: batteryOn
                         ? null
                         : () => context
-                            .read<PermissionController>()
-                            .requestBatteryExemption(),
+                              .read<PermissionController>()
+                              .requestBatteryExemption(),
                     icon: Icon(batteryOn ? Icons.check : Icons.open_in_new),
                     label: Text(batteryOn ? '已关闭' : '前往系统设置关闭'),
                   ),
@@ -144,7 +173,9 @@ class PermissionGateScreen extends StatelessWidget {
                     onPressed: () => context
                         .read<PermissionController>()
                         .openNotificationSettings(),
-                    icon: Icon(notificationsOn ? Icons.check : Icons.open_in_new),
+                    icon: Icon(
+                      notificationsOn ? Icons.check : Icons.open_in_new,
+                    ),
                     label: Text(notificationsOn ? '已开启' : '前往系统设置开启'),
                   ),
                 ],
@@ -199,13 +230,16 @@ class _SectionCard extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: scheme.primary),
               const SizedBox(width: 8),
-              Expanded(
-                child: Text(title, style: theme.textTheme.titleMedium),
-              ),
+              Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
-                  color: statusOn ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+                  color: statusOn
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(

@@ -9,8 +9,10 @@ class PermissionController extends ChangeNotifier {
 
   final LockerApi _api;
 
-  bool _accessibilityEnabled = false;
+  bool _accessibilityConfigured = false;
+  bool _accessibilityConnected = false;
   bool _guardRunning = false;
+  String? _guardStartError;
   bool _batteryExempt = false;
   bool _notificationsEnabled = false;
   bool _deviceAdmin = false;
@@ -18,16 +20,29 @@ class PermissionController extends ChangeNotifier {
   bool _activityStatsEnabled = true;
   bool _loaded = false;
 
-  bool get accessibilityEnabled => _accessibilityEnabled;
+  /// 系统设置里的无障碍开关是否开着（不代表服务真的连上）。
+  bool get accessibilityConfigured => _accessibilityConfigured;
+
+  /// 无障碍服务此刻是否真的连接并运行。
+  bool get accessibilityConnected => _accessibilityConnected;
+
+  /// 无障碍服务是否真正可用（以服务已连接为准）。
+  bool get accessibilityEnabled => _accessibilityConnected;
+
   bool get guardRunning => _guardRunning;
+
+  /// 上一次守护服务启动失败的原因；正常时为 null。
+  String? get guardStartError => _guardStartError;
+
   bool get batteryExempt => _batteryExempt;
   bool get notificationsEnabled => _notificationsEnabled;
   bool get deviceAdmin => _deviceAdmin;
   bool get deviceOwner => _deviceOwner;
   bool get activityStatsEnabled => _activityStatsEnabled;
 
-  /// 拦截是否有执行者：要么无障碍服务开着（盖住被锁应用），要么深度模式开着（系统直接暂停）。
-  bool get blockingReady => _accessibilityEnabled || _deviceOwner;
+  /// 拦截是否有执行者：要么无障碍服务真正连着（盖住被锁应用），要么深度模式开着（系统直接暂停）。
+  /// 只是“设置里开关还挂着但服务断开了”不算。
+  bool get blockingReady => accessibilityEnabled || _deviceOwner;
 
   /// 是否至少查询过一次状态（首次查询前界面显示加载中）。
   bool get loaded => _loaded;
@@ -35,8 +50,10 @@ class PermissionController extends ChangeNotifier {
   Future<void> refresh() async {
     try {
       final snapshot = await _api.getPermissionStatus();
-      _accessibilityEnabled = snapshot.accessibility;
+      _accessibilityConfigured = snapshot.accessibilityConfigured;
+      _accessibilityConnected = snapshot.accessibilityConnected;
       _guardRunning = snapshot.guardRunning;
+      _guardStartError = snapshot.guardStartError;
       _batteryExempt = snapshot.batteryExempt;
       _notificationsEnabled = snapshot.notificationsEnabled;
       _deviceAdmin = snapshot.deviceAdmin;
