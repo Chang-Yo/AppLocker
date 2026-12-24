@@ -81,7 +81,7 @@ ${MARK.replace('class="mark"', 'class="mark phone-mark"').replace('width="32" he
 
 <section class="section" id="${h.modes.id}">
 <div class="container">
-<h2><span class="sec-index" aria-hidden="true">01</span>${h.modes.h2}</h2>
+<h2>${h.modes.h2}</h2>
 <ul class="panel panel-3">
 ${cells(h.modes.items, true)}
 </ul>
@@ -90,7 +90,7 @@ ${cells(h.modes.items, true)}
 
 <section class="section section-alt">
 <div class="container">
-<h2><span class="sec-index" aria-hidden="true">02</span>${h.more.h2}</h2>
+<h2>${h.more.h2}</h2>
 <ul class="panel panel-6">
 ${cells(h.more.items, false, h.more.items.length - 1)}
 </ul>
@@ -99,7 +99,7 @@ ${cells(h.more.items, false, h.more.items.length - 1)}
 
 <section class="section" id="${h.protection.id}">
 <div class="container">
-<h2><span class="sec-index" aria-hidden="true">03</span>${h.protection.h2}</h2>
+<h2>${h.protection.h2}</h2>
 <p class="section-lead">${h.protection.lead}</p>
 <ul class="panel panel-3">
 ${tiers}
@@ -121,7 +121,7 @@ ${table}
 
 <section class="section" id="${h.install.id}">
 <div class="container">
-<h2><span class="sec-index" aria-hidden="true">04</span>${h.install.h2}</h2>
+<h2>${h.install.h2}</h2>
 <ol class="panel panel-4">
 ${steps}
 </ol>
@@ -131,7 +131,7 @@ ${steps}
 
 <section class="section section-alt" id="${h.faq.id}">
 <div class="container narrow">
-<h2><span class="sec-index" aria-hidden="true">05</span>${h.faq.h2}</h2>
+<h2>${h.faq.h2}</h2>
 <div class="faq">
 ${faq}
 </div>

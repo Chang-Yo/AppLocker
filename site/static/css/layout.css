@@ -173,16 +173,6 @@
 	font-size: var(--fs-32);
 	letter-spacing: -0.005em;
 }
-/* 章节编号：等宽小号数字，标在标题前面。 */
-.sec-index {
-	margin-inline-end: var(--sp-2);
-	color: var(--text-2);
-	font-family: var(--mono);
-	font-size: var(--fs-14);
-	font-weight: 400;
-	letter-spacing: 0.02em;
-	font-variant-numeric: tabular-nums;
-}
 .section-lead {
 	max-width: 40rem;
 	margin-top: var(--sp-2);
