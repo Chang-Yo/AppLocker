@@ -163,10 +163,21 @@
 
 /* 区块 */
 .section {
-	padding-block: var(--sp-12);
+	--section-pad: var(--sp-12);
+	padding-block: var(--section-pad);
 }
+/* 柔和过渡：交替色带在上下留白里渐隐，不再有硬边；再叠一层很浅的径向光晕。 */
 .section-alt {
-	background: var(--surface);
+	background:
+		radial-gradient(56rem 22rem at 50% 0%, var(--glow), transparent 70%) no-repeat,
+		linear-gradient(
+				to bottom,
+				transparent 0,
+				var(--surface) var(--section-pad),
+				var(--surface) calc(100% - var(--section-pad)),
+				transparent 100%
+			)
+			no-repeat;
 }
 .section h2,
 .final h2 {
@@ -195,7 +206,7 @@
 
 /* 结尾 */
 .final {
-	padding-block: var(--sp-12);
+	padding-block: var(--section-pad);
 	text-align: center;
 	background: radial-gradient(48rem 20rem at 50% 100%, var(--glow), transparent 70%);
 }

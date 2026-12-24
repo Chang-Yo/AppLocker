@@ -5,9 +5,8 @@
 	.hero {
 		padding-block: var(--sp-8);
 	}
-	.section,
-	.final {
-		padding-block: var(--sp-8);
+	.section {
+		--section-pad: var(--sp-8);
 	}
 	.panel-4,
 	.panel-6 {
@@ -47,9 +46,8 @@
 		flex-direction: column;
 		align-items: flex-start;
 	}
-	.section,
-	.final {
-		padding-block: var(--sp-6);
+	.section {
+		--section-pad: var(--sp-6);
 	}
 	.phone {
 		width: 15rem;
