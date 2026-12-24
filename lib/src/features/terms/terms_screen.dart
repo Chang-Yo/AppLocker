@@ -24,7 +24,7 @@ class _TermsScreenState extends State<TermsScreen> {
     if (!mounted) return;
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('确认没有保存成功，请再试一次。')),
+        const SnackBar(content: Text('确认没有保存成功，请再试一次')),
       );
       return;
     }
@@ -90,7 +90,7 @@ class _TermsScreenState extends State<TermsScreen> {
                   Text(
                     '本软件按“原样”提供，不附带任何形式的担保。',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.outline,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -103,7 +103,6 @@ class _TermsScreenState extends State<TermsScreen> {
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
                       '我已知晓上述风险，愿意继续使用',
-                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],

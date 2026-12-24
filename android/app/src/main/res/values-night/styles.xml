@@ -2,9 +2,11 @@
 <resources>
     <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is on -->
     <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <!-- Show a splash screen on the activity. Automatically removed when
-             the Flutter engine draws its first frame -->
-        <item name="android:windowBackground">@drawable/launch_background</item>
+        <!-- Android 12+ 系统启动屏：图标居中，背景用深色表面色（浅色版见 values/styles.xml）。
+             这里不能沿用 @drawable/launch_background——那是一张白色 layer-list，深色模式会闪白屏。 -->
+        <item name="android:windowSplashScreenBackground">#141416</item>
+        <!-- 系统启动屏消失到 Flutter 首帧之间的窗口背景，保持同色避免跳变。 -->
+        <item name="android:windowBackground">#141416</item>
     </style>
     <!-- Theme applied to the Android Window as soon as the process has started.
          This theme determines the color of the Android Window while your

@@ -157,7 +157,7 @@ void main() {
     await tester.tap(find.text('打开面板'));
     await tester.pumpAndSettle();
 
-    expect(find.text('已设置，未生效'), findsOneWidget);
+    expect(find.text('已设置 · 未生效'), findsOneWidget);
     expect(find.text(dailyNotice), findsOneWidget);
     expect(inSheet(find.bySubtype<ButtonStyleButton>()), findsOneWidget);
   });

@@ -37,9 +37,9 @@ void main() {
   group('formatRemaining', () {
     test('小时/分钟/秒三种粒度', () {
       expect(formatRemaining(const Duration(hours: 1, minutes: 23, seconds: 9)),
-          '剩余 1 小时 23 分');
+          '剩余 1 小时 23 分钟');
       expect(formatRemaining(const Duration(minutes: 12, seconds: 34)),
-          '剩余 12 分 34 秒');
+          '剩余 12 分钟 34 秒');
       expect(formatRemaining(const Duration(seconds: 45)), '剩余 45 秒');
     });
 
@@ -72,7 +72,7 @@ void main() {
         dailyEndMinutes: 7 * 60,
         daysOfWeek: [1, 2, 3, 4, 5],
       );
-      expect(lockRuleSummary(rule), '工作日 22:00 – 次日 07:00');
+      expect(lockRuleSummary(rule), '工作日 22:00 至 次日 07:00');
     });
 
     test('每日重复规则不跨午夜时不标注', () {
@@ -82,7 +82,7 @@ void main() {
         dailyStartMinutes: 9 * 60,
         dailyEndMinutes: 12 * 60,
       );
-      expect(lockRuleSummary(rule), '每天 09:00 – 12:00');
+      expect(lockRuleSummary(rule), '每天 09:00 至 12:00');
     });
   });
 

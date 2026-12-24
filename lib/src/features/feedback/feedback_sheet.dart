@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -94,17 +95,17 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
       var message = '';
       for (final file in picked) {
         if (_images.length + added.length >= 3) {
-          message = '最多添加 3 张截图。';
+          message = '最多添加 3 张截图';
           break;
         }
         final bytes = await file.readAsBytes();
         final mimeType = detectImageMimeType(bytes);
         if (mimeType == null) {
-          message = '截图格式不支持，请选择 JPG、PNG 或 WebP 图片。';
+          message = '截图格式不支持，请选择 JPG、PNG 或 WebP 图片';
           continue;
         }
         if (bytes.length > 1.5 * 1024 * 1024) {
-          message = '单张截图不能超过 1.5 MB。';
+          message = '单张截图不能超过 1.5 MB';
           continue;
         }
         added.add(FeedbackDraftImage(bytes: bytes, mimeType: mimeType, name: file.name));
@@ -115,7 +116,7 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
         if (message.isNotEmpty) _imageError = message;
       });
     } catch (_) {
-      if (mounted) setState(() => _imageError = '没能读取截图，请重试。');
+      if (mounted) setState(() => _imageError = '没能读取截图，请重试');
     } finally {
       if (mounted) setState(() => _picking = false);
     }
@@ -125,7 +126,7 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
     if (_submitting || _picking) return;
     final content = _contentController.text.trim();
     if (content.isEmpty) {
-      setState(() => _formError = '请填写反馈内容。');
+      setState(() => _formError = '请填写反馈内容');
       return;
     }
     setState(() {
@@ -159,7 +160,7 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _formError = '提交失败，请稍后重试。';
+          _formError = '提交失败，请稍后重试';
           _submitting = false;
         });
       }
@@ -169,28 +170,32 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
   @override
   Widget build(BuildContext context) {
     final feedback = context.watch<FeedbackController>();
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Header(
-              history: _history,
-              busy: _submitting,
-              feedback: feedback,
-              onHistory: () => _switchView(true),
-              onCompose: () => _switchView(false),
-              onRefresh: () => unawaited(feedback.refreshStatus()),
-            ),
-            Flexible(
-              child: _history
-                  ? _buildHistory(context, feedback)
-                  : _buildCompose(context),
-            ),
-          ],
+    // 提交进行中禁止拖拽/返回关闭：面板一关，提交结果（成功回执或失败原因）就没有地方显示了。
+    return PopScope(
+      canPop: !_submitting,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(
+                history: _history,
+                busy: _submitting,
+                feedback: feedback,
+                onHistory: () => _switchView(true),
+                onCompose: () => _switchView(false),
+                onRefresh: () => unawaited(feedback.refreshStatus()),
+              ),
+              Flexible(
+                child: _history
+                    ? _buildHistory(context, feedback)
+                    : _buildCompose(context),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -207,10 +212,24 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
         children: [
           Text('反馈类型', style: theme.textTheme.labelLarge),
           const SizedBox(height: 8),
-          _TypeSelector(
-            value: _type,
-            enabled: !busy,
-            onChanged: (type) => setState(() => _type = type),
+          // M3 分段按钮：和锁定面板的“倒计时/时间段/每日重复”同一套控件，不再手搓滑块。
+          SegmentedButton<FeedbackType>(
+            segments: [
+              for (final type in FeedbackType.values)
+                ButtonSegment(
+                  value: type,
+                  icon: Icon(_typeIcon(type)),
+                  label: Text(type.label),
+                ),
+            ],
+            selected: {_type},
+            showSelectedIcon: false,
+            onSelectionChanged: busy
+                ? null
+                : (selection) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _type = selection.first);
+                  },
           ),
           const SizedBox(height: 16),
           TextField(
@@ -233,7 +252,7 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
               const SizedBox(width: 8),
               Text(
                 '最多 3 张',
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const Spacer(),
               if (_picking)
@@ -285,7 +304,7 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
           const SizedBox(height: 8),
           Text(
             '提交时会附带 AppLocker 版本和 Android 版本。截图仅用于排查问题，保留 60 天，请遮挡隐私信息。',
-            style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline, height: 1.5),
+            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.5),
           ),
           if (_formError.isNotEmpty)
             Padding(
@@ -312,7 +331,7 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.send_rounded, size: 18),
+                    : const Icon(Icons.send_rounded, size: 20),
                 label: Text(busy ? '提交中…' : '提交'),
               ),
             ],
@@ -328,7 +347,7 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
     final records = feedback.records;
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       children: [
         if (_submittedId != null)
           Container(
@@ -336,7 +355,7 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: scheme.primaryContainer.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
@@ -369,7 +388,7 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
             padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
             child: Column(
               children: [
-                Icon(Icons.history, size: 40, color: scheme.outline),
+                Icon(Icons.history, size: 40, color: scheme.onSurfaceVariant),
                 const SizedBox(height: 12),
                 Text(
                   '还没有提交过反馈',
@@ -379,7 +398,7 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
                 Text(
                   '提交后可以在这里看到处理状态和开发者回复。',
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
+                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -394,141 +413,6 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
               ),
             ),
       ],
-    );
-  }
-}
-
-/// 三选一的分段控件：浅色轨道 + 在选中项下面滑动的白色滑块（参考 Dela 的分段控件）。
-class _TypeSelector extends StatelessWidget {
-  const _TypeSelector({
-    required this.value,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  final FeedbackType value;
-  final bool enabled;
-  final ValueChanged<FeedbackType> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final track = scheme.surfaceContainerHighest.withValues(alpha: dark ? 0.5 : 0.6);
-    final indicator = dark ? scheme.surfaceContainerHigh : scheme.surface;
-    return SizedBox(
-      height: 44,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          const padding = 3.0;
-          final segmentWidth = (constraints.maxWidth - padding * 2) / FeedbackType.values.length;
-          return Container(
-            padding: const EdgeInsets.all(padding),
-            decoration: BoxDecoration(
-              color: track,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Stack(
-              children: [
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  left: value.index * segmentWidth,
-                  top: 0,
-                  bottom: 0,
-                  width: segmentWidth,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: indicator,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: scheme.outlineVariant.withValues(alpha: 0.5),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: dark ? 0.28 : 0.07),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Row(
-                  children: [
-                    for (final type in FeedbackType.values)
-                      Expanded(
-                        child: _TypeSegment(
-                          type: type,
-                          selected: value == type,
-                          enabled: enabled,
-                          onTap: () => onChanged(type),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _TypeSegment extends StatelessWidget {
-  const _TypeSegment({
-    required this.type,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final FeedbackType type;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final foreground = selected ? scheme.onSurface : scheme.outline;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: enabled ? onTap : null,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(_typeIcon(type), size: 17, color: foreground),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(
-                      type.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontSize: 13,
-                        color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -563,7 +447,7 @@ class _Header extends StatelessWidget {
           Expanded(
             child: Text(
               history ? '反馈记录' : '提交反馈',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+              style: theme.textTheme.titleLarge,
             ),
           ),
           if (history) ...[
@@ -583,15 +467,20 @@ class _Header extends StatelessWidget {
               child: const Text('写反馈'),
             ),
           ] else
-            TextButton.icon(
-              onPressed: busy ? null : onHistory,
-              icon: Badge(
-                isLabelVisible: feedback.hasUnreadReply,
-                smallSize: 8,
-                backgroundColor: scheme.primary,
-                child: const Icon(Icons.history, size: 18),
+            // 有新回复时给读屏一个完整说明：按钮本身只写着“记录”两个字。
+            Semantics(
+              label: feedback.hasUnreadReply ? '记录（有新回复）' : '反馈记录',
+              button: true,
+              child: TextButton.icon(
+                onPressed: busy ? null : onHistory,
+                icon: Badge(
+                  isLabelVisible: feedback.hasUnreadReply,
+                  smallSize: 8,
+                  backgroundColor: scheme.primary,
+                  child: const Icon(Icons.history, size: 20),
+                ),
+                label: const Text('记录'),
               ),
-              label: const Text('记录'),
             ),
           IconButton(
             tooltip: '关闭',
@@ -630,23 +519,30 @@ class _ImageThumb extends StatelessWidget {
                 height: 76,
                 color: scheme.surfaceContainerHighest,
                 alignment: Alignment.center,
-                child: Icon(Icons.broken_image_outlined, color: scheme.outline),
+                child: Icon(Icons.broken_image_outlined, color: scheme.onSurfaceVariant),
               ),
             ),
           ),
           if (onRemove != null)
             Positioned(
-              top: 4,
-              right: 4,
+              top: 0,
+              right: 0,
               child: Material(
                 color: scheme.surface.withValues(alpha: 0.92),
                 shape: const CircleBorder(),
                 child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: onRemove,
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(Icons.close, size: 15, color: scheme.onSurfaceVariant),
+                  // 36dp 的命中区：缩略图只有 76dp，再大就盖住图了；
+                  // 语义标签让读屏用户知道这个按钮是干什么的。
+                  child: Semantics(
+                    label: '删除截图',
+                    button: true,
+                    child: SizedBox(
+                      width: 36,
+                      height: 36,
+                      child: Icon(Icons.close, size: 20, color: scheme.onSurfaceVariant),
+                    ),
                   ),
                 ),
               ),
@@ -682,7 +578,7 @@ class _AddImageTile extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.add_photo_alternate_outlined, size: 22, color: scheme.primary),
+            Icon(Icons.add_photo_alternate_outlined, size: 24, color: scheme.primary),
             const SizedBox(height: 2),
             Text(
               '添加截图',
@@ -733,7 +629,7 @@ class _FeedbackRecordCardState extends State<_FeedbackRecordCard> {
         elevation: 0,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(12),
           side: BorderSide(
             color: unread ? scheme.primary : scheme.outlineVariant,
             width: unread ? 1.2 : 1,
@@ -757,18 +653,16 @@ class _FeedbackRecordCardState extends State<_FeedbackRecordCard> {
                             children: [
                               Text(
                                 '#${record.id}',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: theme.textTheme.titleMedium,
                               ),
                               const SizedBox(width: 10),
                               _StatusBadge(status: record.status),
                             ],
                           ),
-                          const SizedBox(height: 7),
+                          const SizedBox(height: 8),
                           Text(
                             meta,
-                            style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
+                            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                           if (record.hasReply) ...[
                             const SizedBox(height: 10),
@@ -776,16 +670,15 @@ class _FeedbackRecordCardState extends State<_FeedbackRecordCard> {
                               children: [
                                 Icon(
                                   Icons.chat_bubble_outline,
-                                  size: 15,
-                                  color: unread ? scheme.primary : scheme.outline,
+                                  size: 20,
+                                  color: unread ? scheme.primary : scheme.onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 6),
                                 Flexible(
                                   child: Text(
                                     unread ? '开发者有新回复' : '开发者已回复',
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      color: unread ? scheme.primary : scheme.outline,
-                                      fontWeight: unread ? FontWeight.w600 : null,
+                                      color: unread ? scheme.primary : scheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ),
@@ -797,10 +690,10 @@ class _FeedbackRecordCardState extends State<_FeedbackRecordCard> {
                     ),
                     const SizedBox(width: 8),
                     Padding(
-                      padding: const EdgeInsets.only(top: 3),
+                      padding: const EdgeInsets.only(top: 4),
                       child: Icon(
                         _expanded ? Icons.expand_less : Icons.expand_more,
-                        color: scheme.outline,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -817,22 +710,20 @@ class _FeedbackRecordCardState extends State<_FeedbackRecordCard> {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: scheme.primaryContainer.withValues(alpha: 0.42),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.reply, size: 16, color: scheme.primary),
+                              Icon(Icons.reply, size: 20, color: scheme.primary),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
                                   '开发者回复',
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    color: scheme.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                  style: theme.textTheme.labelLarge
+                                      ?.copyWith(color: scheme.primary),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -843,7 +734,7 @@ class _FeedbackRecordCardState extends State<_FeedbackRecordCard> {
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.end,
                                   style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.outline,
+                                    color: scheme.onSurfaceVariant,
                                   ),
                                 ),
                               ),
@@ -880,11 +771,11 @@ class _StatusBadge extends StatelessWidget {
     final color = switch (status) {
       FeedbackStatus.pending => scheme.onSurfaceVariant,
       FeedbackStatus.processing => scheme.primary,
-      FeedbackStatus.resolved =>
-        theme.brightness == Brightness.dark ? const Color(0xFF81C995) : const Color(0xFF188038),
+      FeedbackStatus.resolved => scheme.tertiary,
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      // 有描边的徽章更怕贴边：竖向 3dp 时描边几乎压着字，至少给到 6dp。
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
@@ -907,7 +798,7 @@ InputDecoration _inputDecoration({
     labelText: label,
     hintText: hint,
     alignLabelWithHint: alignLabel,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
   );
 }
 

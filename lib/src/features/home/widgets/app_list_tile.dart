@@ -30,25 +30,33 @@ class AppListTile extends StatelessWidget {
             app.packageName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
+            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
           if (current != null)
             Padding(
-              padding: const EdgeInsets.only(top: 3),
+              padding: const EdgeInsets.only(top: 4),
               child: Text(
                 lockRuleStateText(current),
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: locked ? scheme.primary : scheme.outline,
+                  color: locked ? scheme.primary : scheme.onSurfaceVariant,
                 ),
               ),
             ),
         ],
       ),
-      trailing: Icon(
-        locked
-            ? Icons.lock
-            : (current != null ? Icons.schedule : Icons.lock_open_outlined),
-        color: locked ? scheme.primary : scheme.outline,
+      // 每一行都放锁图标：状态卡和空态的引导文案都写着“点应用右侧的锁图标”，
+      // 行上没有图标时这句话就落空了。状态用图标区分：锁定中实心锁高亮，
+      // 已设置未生效是时钟，未锁定是描边锁——扫一眼就知道哪些还没设。
+      trailing: Semantics(
+        label: locked
+            ? '锁定中'
+            : (current != null ? '已设置 · 未生效' : '未锁定'),
+        child: Icon(
+          locked
+              ? Icons.lock
+              : (current != null ? Icons.schedule : Icons.lock_outlined),
+          color: locked ? scheme.primary : scheme.onSurfaceVariant,
+        ),
       ),
       onTap: () => showLockConfigSheet(
         context,

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants.dart';
 import '../../state/permission_controller.dart';
+import '../home/widgets/app_icon.dart';
 
 /// 权限引导页：无障碍服务未开启时显示，开启后自动切换到主界面。
 ///
@@ -26,7 +28,15 @@ class PermissionGateScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
           children: [
-            Icon(Icons.security, size: 64, color: theme.colorScheme.primary),
+            // 顶部放应用图标和名字：让用户一眼知道是谁在要权限（Google 权限页的做法）。
+            AppIcon(packageName: appPackageName, label: appName, size: 64),
+            const SizedBox(height: 8),
+            Text(
+              appName,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 16),
             Text(
               accessibilityOn
@@ -87,7 +97,7 @@ class PermissionGateScreen extends StatelessWidget {
                   Text(
                     '如果开关是灰色的或提示“受限设置”：在 AppLocker 的应用信息页右上角菜单里打开“允许受限设置”，再回来开启。',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.outline,
+                      color: theme.colorScheme.onSurfaceVariant,
                       height: 1.5,
                     ),
                   ),
@@ -126,7 +136,7 @@ class PermissionGateScreen extends StatelessWidget {
                           );
                         }
                       },
-                      child: const Text('已开启？点此重新检测'),
+                      child: const Text('重新检测'),
                     ),
                 ],
               ),
@@ -187,7 +197,7 @@ class PermissionGateScreen extends StatelessWidget {
               '在系统设置里撤回权限后，本应用会回到这个页面。',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -232,9 +242,10 @@ class _SectionCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
               Container(
+                // 和加固页的状态胶囊一致：文字离背景边至少 6dp。
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
+                  horizontal: 12,
+                  vertical: 6,
                 ),
                 decoration: BoxDecoration(
                   color: statusOn
@@ -279,7 +290,7 @@ class _BulletLine extends StatelessWidget {
             child: Icon(
               Icons.circle,
               size: 6,
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(width: 8),
@@ -312,8 +323,9 @@ class _NumberedLine extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 18,
-            height: 18,
+            // 20dp 的圆给 labelSmall 的数字四边留出约 5dp，18dp 会贴边。
+            width: 20,
+            height: 20,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: theme.colorScheme.secondaryContainer,

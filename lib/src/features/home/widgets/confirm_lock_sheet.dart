@@ -37,11 +37,25 @@ Future<bool> showConfirmLockSheet(
           const SizedBox(height: 12),
           Text(summary),
           const SizedBox(height: 4),
-          Text(
-            notice,
-            style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(sheetContext).colorScheme.outline,
+          // 这是全应用唯一不可逆的操作，后果提示要用 error 色醒目呈现，不能是淡灰小字。
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.warning_amber_rounded,
+                size: 20,
+                color: Theme.of(sheetContext).colorScheme.error,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  notice,
+                  style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(sheetContext).colorScheme.error,
+                      ),
                 ),
+              ),
+            ],
           ),
           const SizedBox(height: 20),
           Row(

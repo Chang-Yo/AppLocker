@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -21,19 +22,23 @@ class AppLockerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'AppLocker',
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(Brightness.light),
-      darkTheme: buildAppTheme(Brightness.dark),
-      locale: const Locale('zh', 'CN'),
-      supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      home: const RootScreen(),
+    // Material You：优先用系统从壁纸取的色板；测试环境或旧系统拿不到时
+    // buildAppTheme 会退回品牌色。浅色/深色都跟随系统。
+    return DynamicColorBuilder(
+      builder: (lightScheme, darkScheme) => MaterialApp(
+        title: 'AppLocker',
+        debugShowCheckedModeBanner: false,
+        theme: buildAppTheme(Brightness.light, lightScheme),
+        darkTheme: buildAppTheme(Brightness.dark, darkScheme),
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: const RootScreen(),
+      ),
     );
   }
 }
@@ -82,10 +87,13 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
       // 回到前台时顺便看看有没有新的反馈回复（没有本机反馈记录时不会联网）。
       context.read<FeedbackController>().refreshStatus();
       final terms = context.read<TermsController>();
-      if (wasInBackground &&
-          terms.loaded &&
+      if (terms.loaded &&
           terms.accepted &&
-          !_promptOpen) {
+          !_promptOpen &&
+          // 系统安装器是对话框式界面：它弹出来时应用只 inactive、没有 paused，
+          // wasInBackground 还是 false。但用户取消安装回来时，“安装中”必须被
+          // 放回“发现新版本”，不然界面上没有任何入口能再走更新流程。
+          (wasInBackground || _update.stage == UpdateStage.installing)) {
         unawaited(_update.recheckOnResume());
       }
       // 后台检查发现新版本时如果应用不在前台，等回到前台再弹提示框。
@@ -169,7 +177,17 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
             ? const HomeScreen(key: ValueKey('home'))
             : const PermissionGateScreen(key: ValueKey('gate'));
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 250),
+      duration: const Duration(milliseconds: 300),
+      // M3 的 fade-through：新页面淡入时从 94% 放大到原尺寸，页面切换不生硬。
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.94, end: 1).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          ),
+          child: child,
+        ),
+      ),
       child: page,
     );
   }

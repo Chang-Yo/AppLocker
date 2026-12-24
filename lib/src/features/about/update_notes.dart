@@ -128,8 +128,7 @@ class UpdateNotes extends StatelessWidget {
         height: 1.3,
       ),
       h2Padding: const EdgeInsets.only(top: 4, bottom: 4),
-      h3: heading.copyWith(
-        fontSize: (heading.fontSize ?? 16) - 1,
+      h3: (theme.textTheme.titleSmall ?? heading).copyWith(
         fontWeight: FontWeight.w700,
         color: scheme.onSurface,
         height: 1.3,
@@ -145,12 +144,11 @@ class UpdateNotes extends StatelessWidget {
       listBulletPadding: const EdgeInsets.only(right: 6),
       listIndent: 18,
       blockSpacing: 6,
-      code: body.copyWith(
+      code: (theme.textTheme.bodySmall ?? body).copyWith(
         fontFamily: 'monospace',
-        fontSize: (body.fontSize ?? 14) * 0.9,
         backgroundColor: scheme.surfaceContainerHighest,
       ),
-      codeblockPadding: const EdgeInsets.all(10),
+      codeblockPadding: const EdgeInsets.all(12),
       codeblockDecoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(8),
@@ -158,7 +156,7 @@ class UpdateNotes extends StatelessWidget {
       blockquote: body,
       blockquotePadding: const EdgeInsets.symmetric(
         horizontal: 12,
-        vertical: 6,
+        vertical: 8,
       ),
       blockquoteDecoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
@@ -174,14 +172,16 @@ class UpdateNotes extends StatelessWidget {
       ),
       tableBody: body,
       tableHeadAlign: TextAlign.left,
-      tablePadding: const EdgeInsets.only(bottom: 4),
+      tablePadding: const EdgeInsets.only(bottom: 8),
       tableBorder: TableBorder.all(color: scheme.outlineVariant),
-      tableCellsPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      // 单元格文字离表格边框线至少 6dp，4dp 会显得文字贴着线。
+      tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     );
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      // 外壳 16/12：和状态卡等容器的内边距一致，正文不贴着背景和描边。
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),

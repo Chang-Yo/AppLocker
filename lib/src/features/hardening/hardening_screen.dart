@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, PlatformException;
@@ -45,7 +47,7 @@ class HardeningScreen extends StatelessWidget {
             child: Text(
               '让 AppLocker 更难被系统清理或顺手关掉。',
               style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: Theme.of(context).colorScheme.outline),
+                  ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
           const SizedBox(height: 16),
@@ -368,8 +370,7 @@ class HardeningScreen extends StatelessWidget {
                 ),
             ],
             const SizedBox(height: 12),
-            _commandBox(
-              sheetContext,
+            _CommandBox(
               label: on ? '在电脑上执行这条命令退出：' : '手机连上电脑，执行这条命令开启：',
               command: on ? adbLeaveCommand : adbCommand,
             ),
@@ -455,7 +456,7 @@ class HardeningScreen extends StatelessWidget {
     String message;
     try {
       final ok = await controller.leaveDeepMode();
-      message = ok ? '已退出深度模式。' : '退出没有成功，请重试。';
+      message = ok ? '已退出深度模式' : '退出没有成功，请重试';
     } on PlatformException catch (error) {
       // 原生侧的第二次判断：还有没到期的锁定时它也会拒绝，原因直接给用户看。
       message = error.message ?? '退出没有成功，请重试。';
@@ -492,7 +493,7 @@ Future<void> showHardeningSheet(
               children: [
                 Icon(
                   icon,
-                  size: 22,
+                  size: 24,
                   color: Theme.of(sheetContext).colorScheme.primary,
                 ),
                 const SizedBox(width: 10),
@@ -530,63 +531,94 @@ Widget _sheetHeader(
 
 /// 一条可以用电脑执行的 adb 命令：整块就是一个“复制”按钮，点任意位置复制整条命令。
 /// （不用可选中文本——复制整条命令是唯一用途，点中小图标太难点。）
-Widget _commandBox(
-  BuildContext context, {
-  required String label,
-  required String command,
-}) {
-  final theme = Theme.of(context);
-  final scheme = theme.colorScheme;
-  return Material(
-    color: scheme.surfaceContainerHighest,
-    borderRadius: BorderRadius.circular(12),
-    child: Tooltip(
-      message: '复制命令',
-      child: InkWell(
+/// 复制成功就地把右侧图标换成对勾：面板是浮层，底部提示条会被它挡住。
+class _CommandBox extends StatefulWidget {
+  const _CommandBox({required this.label, required this.command});
+
+  final String label;
+  final String command;
+
+  @override
+  State<_CommandBox> createState() => _CommandBoxState();
+}
+
+class _CommandBoxState extends State<_CommandBox> {
+  bool _copied = false;
+  Timer? _revertTimer;
+
+  void _copy() {
+    Clipboard.setData(ClipboardData(text: widget.command));
+    _revertTimer?.cancel();
+    setState(() => _copied = true);
+    _revertTimer = Timer(const Duration(seconds: 1), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _revertTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 16),
+      child: Material(
+        color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          Clipboard.setData(ClipboardData(text: command));
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('已复制到剪贴板。')));
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+        child: Tooltip(
+          message: '复制命令',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: _copy,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.label,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          widget.command,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      command,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12,
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  // 复制成功图标换成对勾，1 秒后换回；反馈就在指尖，不依赖被面板挡住的提示条。
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 150),
+                    child: Icon(
+                      _copied ? Icons.check : Icons.copy_outlined,
+                      key: ValueKey(_copied),
+                      size: 20,
+                      color: _copied ? scheme.primary : scheme.onSurfaceVariant,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.copy_outlined,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// 加固页的分组列表：一个圆角容器，里面一行一项，项与项之间细分隔线。
@@ -672,7 +704,7 @@ class _HardeningTile extends StatelessWidget {
               message: '高危操作，请先了解风险',
               child: Icon(
                 Icons.warning_amber_rounded,
-                size: 18,
+                size: 20,
                 color: scheme.error,
               ),
             ),
@@ -681,7 +713,7 @@ class _HardeningTile extends StatelessWidget {
       ),
       subtitle: Text(
         subtitle,
-        style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
+        style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -690,7 +722,7 @@ class _HardeningTile extends StatelessWidget {
         children: [
           _StatusPill(on: on, onLabel: onLabel, offLabel: offLabel),
           const SizedBox(width: 4),
-          Icon(Icons.chevron_right, size: 18, color: scheme.outline),
+          Icon(Icons.chevron_right, size: 20, color: scheme.onSurfaceVariant),
         ],
       ),
       onTap: () => detail(context),
@@ -714,7 +746,8 @@ class _StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      // 胶囊里的文字离彩色背景边至少 6dp：太近看起来像“背景贴着字”。
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: on ? scheme.primaryContainer : scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(999),
@@ -746,7 +779,7 @@ class _Bullet extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 7),
-            child: Icon(Icons.circle, size: 6, color: scheme.outline),
+            child: Icon(Icons.circle, size: 6, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(width: 10),
           Expanded(
