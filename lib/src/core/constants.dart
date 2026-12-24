@@ -1,6 +1,9 @@
 /// 应用级常量。（版本号不写死在这里：关于页和检查更新用的都是系统里实际安装的版本。）
 const String appName = 'AppLocker';
 
+/// 应用自己的包名（权限引导页顶部显示应用图标用）。
+const String appPackageName = 'com.changyo.app_locker';
+
 /// 检查更新用的版本信息文件，和安装包放在同一个目录；格式见 docs/release.md“应用内更新”。
 const String latestVersionUrl =
     'https://applocker.changyo.me/download/latest.json';

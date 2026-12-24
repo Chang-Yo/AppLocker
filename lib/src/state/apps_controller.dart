@@ -17,6 +17,7 @@ class AppsController extends ChangeNotifier {
 
   List<DeviceApp> _apps = const [];
   bool _loading = false;
+  String? _error;
   String _query = '';
   bool _onlyLocked = false;
   bool _hideSystemApps = false;
@@ -27,13 +28,21 @@ class AppsController extends ChangeNotifier {
   bool get onlyLocked => _onlyLocked;
   bool get hideSystemApps => _hideSystemApps;
 
+  List<DeviceApp> get apps => _apps;
+
+  /// 最近一次列表读取失败的原因；成功后清空。
+  /// 界面用它区分“加载失败”和“搜索/筛选后没有结果”——失败不能谎报成空结果。
+  String? get error => _error;
+
   Future<void> reload() async {
     _loading = true;
     notifyListeners();
     try {
       _apps = await _api.listApps();
+      _error = null;
     } on PlatformException {
-      // 拉取失败时保留旧列表。
+      // 拉取失败时保留旧列表，但把失败暴露给界面。
+      _error = '无法读取应用列表';
     } finally {
       _loading = false;
       notifyListeners();

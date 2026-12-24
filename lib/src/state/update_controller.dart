@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -85,6 +86,11 @@ class UpdateController extends ChangeNotifier {
   String _message = '';
   HttpClient? _client;
   bool _cancelled = false;
+
+  /// 本轮下载的代号，每开始一轮下载加一。取消只是掐断连接，旧的下载协程
+  /// 还要等异常抛出来才能收尾；收尾时代号对不上，就说明自己是被新一轮
+  /// 顶掉的老实例，不许再改任何状态（阶段、消息），也不能动新一轮正在写的文件。
+  int _downloadGeneration = 0;
   Future<void>? _loading;
   bool _versionLoaded = false;
   bool _checking = false;
@@ -143,6 +149,12 @@ class UpdateController extends ChangeNotifier {
   /// 从后台回到前台时再静默检查一次；正在下载、等授权或更新面板开着时不打扰。
   Future<void> recheckOnResume() async {
     if (_updateSheetVisible) return;
+    // 系统安装器被用户取消后回到应用：阶段还停在“安装中”，界面上没有任何
+    // 入口能再走更新流程。放回“发现新版本”，下次点“更新”重新下载安装。
+    if (_stage == UpdateStage.installing) {
+      _setStage(UpdateStage.available);
+      return;
+    }
     if (_stage == UpdateStage.downloading ||
         _stage == UpdateStage.needPermission) {
       return;
@@ -331,10 +343,11 @@ class UpdateController extends ChangeNotifier {
     }
   }
 
-  /// 下载安装包到应用私有的缓存目录，下完立刻交给系统安装器。
+  /// 下载安装包到应用私有的缓存目录，校验无误后立刻交给系统安装器。
   Future<void> _download() async {
     final info = _update;
     if (info == null) return;
+    final generation = ++_downloadGeneration;
     _cancelled = false;
     _progress = 0;
     _setStage(UpdateStage.downloading);
@@ -369,7 +382,17 @@ class UpdateController extends ChangeNotifier {
       } finally {
         await sink.close();
       }
-      if (_cancelled) return;
+      // 被取消，或者这轮下载已被新一轮顶掉：什么都不做，收尾交给 finally。
+      if (_cancelled || generation != _downloadGeneration) return;
+      // 清单里带了校验值就先对哈希再交给系统安装器：挡住下载不完整、
+      // 或被网络中间环节换掉的安装包。旧版清单没有这个字段，跳过校验。
+      final expected = info.sha256;
+      if (expected != null && await _fileSha256(target) != expected) {
+        _deleteQuietly(target);
+        _message = '安装包校验失败，请重新下载';
+        _setStage(UpdateStage.downloadFailed);
+        return;
+      }
       final opened = await _api.installApk(target.path);
       if (opened) {
         _setStage(UpdateStage.installing);
@@ -378,30 +401,49 @@ class UpdateController extends ChangeNotifier {
         _setStage(UpdateStage.downloadFailed);
       }
     } on UpdateException catch (error) {
-      if (!_cancelled) {
+      if (!_cancelled && generation == _downloadGeneration) {
         _message = error.message;
         _setStage(UpdateStage.downloadFailed);
       }
     } on PlatformException catch (error) {
-      if (!_cancelled) {
+      if (!_cancelled && generation == _downloadGeneration) {
         _message = error.message ?? '无法交给系统安装器';
         _setStage(UpdateStage.downloadFailed);
       }
     } on IOException {
-      if (!_cancelled) {
+      if (!_cancelled && generation == _downloadGeneration) {
         _message = '下载中断，请检查网络连接';
         _setStage(UpdateStage.downloadFailed);
       }
     } on TimeoutException {
-      if (!_cancelled) {
+      if (!_cancelled && generation == _downloadGeneration) {
         _message = '连接超时';
         _setStage(UpdateStage.downloadFailed);
       }
+    } catch (_) {
+      // 没预料到的错误（比如原生侧读不到缓存目录）也要给个交代，
+      // 不然阶段会永远停在“下载中”，界面哪哪都点不动。
+      if (!_cancelled && generation == _downloadGeneration) {
+        _message = '下载出错，请重试';
+        _setStage(UpdateStage.downloadFailed);
+      }
     } finally {
-      _client = null;
+      // 取消句柄只在还是自己这轮的时才清：新一轮下载已经换了句柄，不能弄丢。
+      if (_client == client) _client = null;
       client.close(force: true);
-      if (_cancelled) _deleteQuietly(target);
+      if (_cancelled && generation == _downloadGeneration) _deleteQuietly(target);
     }
+  }
+
+  /// 算安装包的 SHA-256（小写十六进制）。流式读取，几十 MB 的包不会整个读进内存。
+  Future<String> _fileSha256(File file) async {
+    final digestSink = _DigestSink();
+    final converter = crypto.sha256.startChunkedConversion(digestSink);
+    await for (final chunk in file.openRead()) {
+      converter.add(chunk);
+    }
+    converter.close();
+    return digestSink.digest!.toString();
   }
 
   void _deleteQuietly(File? file) {
@@ -411,4 +453,15 @@ class UpdateController extends ChangeNotifier {
       // 删不掉半截文件也无所谓：下次下载会直接覆盖它。
     }
   }
+}
+
+/// 收下流式哈希算完的结果：crypto 的 startChunkedConversion 需要一个 Sink。
+class _DigestSink implements Sink<crypto.Digest> {
+  crypto.Digest? digest;
+
+  @override
+  void add(crypto.Digest data) => digest = data;
+
+  @override
+  void close() {}
 }

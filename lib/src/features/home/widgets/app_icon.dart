@@ -41,14 +41,21 @@ class AppIcon extends StatelessWidget {
             ),
           );
         }
-        return ClipRRect(
-          borderRadius: radius,
-          child: Image.memory(
-            bytes,
-            width: size,
-            height: size,
-            gaplessPlayback: true,
-            filterQuality: FilterQuality.medium,
+        // 图标字节是异步来的：淡入一次；列表滚动时同一图标不重复动画。
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 200),
+          builder: (context, opacity, child) =>
+              Opacity(opacity: opacity, child: child),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Image.memory(
+              bytes,
+              width: size,
+              height: size,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
+            ),
           ),
         );
       },

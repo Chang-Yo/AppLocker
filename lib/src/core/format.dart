@@ -37,14 +37,18 @@ String formatDays(List<int>? days) {
   return sorted.map(weekdayShort).join('、');
 }
 
-/// 剩余时长的文字，如 "剩余 1 小时 23 分" / "剩余 12 分 34 秒"。
+/// 剩余时长的文字，如 "剩余 1 小时 23 分钟" / "剩余 12 分钟 34 秒"。
 String formatRemaining(Duration remaining) {
   final totalSeconds = remaining.inSeconds < 0 ? 0 : remaining.inSeconds;
   final hours = totalSeconds ~/ 3600;
   final minutes = (totalSeconds % 3600) ~/ 60;
   final seconds = totalSeconds % 60;
-  if (hours > 0) return '剩余 $hours 小时 ${minutes.toString().padLeft(2, '0')} 分';
-  if (minutes > 0) return '剩余 $minutes 分 ${seconds.toString().padLeft(2, '0')} 秒';
+  if (hours > 0) {
+    return '剩余 $hours 小时 ${minutes.toString().padLeft(2, '0')} 分钟';
+  }
+  if (minutes > 0) {
+    return '剩余 $minutes 分钟 ${seconds.toString().padLeft(2, '0')} 秒';
+  }
   return '剩余 $seconds 秒';
 }
 
@@ -67,14 +71,14 @@ String formatDateTimeLabel(DateTime dateTime, {DateTime? now}) {
 String formatMillisLabel(int millis, {DateTime? now}) =>
     formatDateTimeLabel(DateTime.fromMillisecondsSinceEpoch(millis), now: now);
 
-/// 规则的完整说明，如 "每天 22:00 – 次日 07:00"。
+/// 规则的完整说明，如 "每天 22:00 至 次日 07:00"。
 String lockRuleSummary(LockRule rule) => switch (rule.mode) {
       LockMode.countdown =>
         '倒计时锁定 · 解锁时间 ${formatMillisLabel(rule.untilMillis)}',
       LockMode.once =>
         '时间段 ${formatMillisLabel(rule.startAtMillis)} 至 ${formatMillisLabel(rule.untilMillis)}',
       LockMode.daily =>
-        '${formatDays(rule.daysOfWeek)} ${clockText(rule.dailyStartMinutes)} – '
+        '${formatDays(rule.daysOfWeek)} ${clockText(rule.dailyStartMinutes)} 至 '
             '${rule.dailyEndMinutes <= rule.dailyStartMinutes ? '次日 ' : ''}'
             '${clockText(rule.dailyEndMinutes)}',
     };
@@ -94,7 +98,7 @@ String lockRuleStateText(LockRule rule, {DateTime? now}) {
   if (rule.nextStartMillis > 0) {
     return '已设置 · ${formatMillisLabel(rule.nextStartMillis, now: current)} 开始锁定';
   }
-  return '已设置 · 当前未生效';
+  return '已设置 · 未生效';
 }
 
 int minutesFromTimeOfDay(TimeOfDay time) => time.hour * 60 + time.minute;

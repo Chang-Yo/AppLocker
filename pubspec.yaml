@@ -8,12 +8,14 @@ environment:
   sdk: ^3.13.7
 
 dependencies:
+  # 自更新：下载完安装包先对 latest.json 里的 sha256 校验，再交给系统安装器。
+  crypto: ^3.0.6
+  dynamic_color: 1.9.0
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
   flutter_markdown_plus: ^1.1.0
-  font_awesome_flutter: ^11.0.0
   image_picker: ^1.2.4
   provider: ^6.1.2
   shared_preferences: ^2.5.6

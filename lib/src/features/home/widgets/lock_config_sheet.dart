@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show FilteringTextInputFormatter, PlatformException;
+import 'package:flutter/services.dart'
+    show FilteringTextInputFormatter, HapticFeedback, PlatformException;
 import 'package:provider/provider.dart';
 
 import '../../../core/format.dart';
@@ -51,6 +52,13 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
   /// 面板是浮层，屏幕底部的提示条会被它挡住。
   String? _submitError;
 
+  /// 提交流程进行中：整个“二次确认→写入原生”期间禁用按钮，防止连点叠出两个确认面板。
+  bool _submitting = false;
+
+  /// 正在写原生锁定：按钮上显示小转圈。只在真正调用原生时亮，
+  /// 二次确认面板打开期间不显示——无限动画会让 pumpAndSettle 永远等不完，也不好看。
+  bool _locking = false;
+
   int? _presetMinutes = 60;
   final TextEditingController _hoursController =
       TextEditingController(text: '1');
@@ -82,29 +90,32 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final existing = widget.existingRule;
+    // 每秒跟一次锁定快照：状态卡里的“剩余时间”才会持续跳动，到期立刻变“未生效”。
+    final locks = context.watch<LockController>();
+    final existing =
+        locks.ruleFor(widget.app.packageName) ?? widget.existingRule;
 
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             _header(theme),
             if (existing != null) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               _existingRuleCard(theme, existing),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(),
                 child: const Text('知道了'),
               ),
             ] else ...[
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               SegmentedButton<LockMode>(
                 segments: const [
                   ButtonSegment(
@@ -124,18 +135,37 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
                   ),
                 ],
                 selected: {_mode},
-                onSelectionChanged: (selection) =>
-                    setState(() => _mode = selection.first),
+                onSelectionChanged: (selection) {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _mode = selection.first;
+                    _submitError = null;
+                  });
+                },
               ),
-              const SizedBox(height: 18),
-              _modeSection(theme),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
+              // 模式切换时平滑展开/收起，不生硬跳变。
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 150),
+                  transitionBuilder: (child, animation) =>
+                      FadeTransition(opacity: animation, child: child),
+                  child: KeyedSubtree(
+                    key: ValueKey(_mode),
+                    child: _modeSection(theme),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               _preview(theme),
               if (_submitError != null) ...[
                 const SizedBox(height: 10),
                 _note(theme, _submitError!, isError: true),
               ],
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
@@ -147,8 +177,14 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton(
-                      onPressed: _submit,
-                      child: const Text('确认锁定'),
+                      onPressed: _submitting ? null : _submit,
+                      child: _locking
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('确认锁定'),
                     ),
                   ),
                 ],
@@ -181,7 +217,7 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
                 Text(
                   widget.app.packageName,
                   style: theme.textTheme.bodySmall
-                      ?.copyWith(color: theme.colorScheme.outline),
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -200,7 +236,7 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,14 +245,14 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
             children: [
               Icon(
                 locked ? Icons.lock : Icons.schedule,
-                size: 18,
-                color: locked ? scheme.primary : scheme.outline,
+                size: 20,
+                color: locked ? scheme.primary : scheme.onSurfaceVariant,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Text(
-                locked ? '锁定中' : '已设置，未生效',
+                locked ? '锁定中' : '已设置 · 未生效',
                 style: theme.textTheme.labelLarge?.copyWith(
-                  color: locked ? scheme.primary : scheme.outline,
+                  color: locked ? scheme.primary : scheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -255,54 +291,73 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
                 ChoiceChip(
                   label: Text(_presetLabel(preset)),
                   selected: _presetMinutes == preset,
-                  onSelected: (_) => setState(() => _presetMinutes = preset),
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _presetMinutes = preset;
+                      _submitError = null;
+                    });
+                  },
                 ),
               ChoiceChip(
                 label: const Text('自定义'),
                 selected: _presetMinutes == null,
-                onSelected: (_) => setState(() => _presetMinutes = null),
+                onSelected: (_) {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _presetMinutes = null;
+                    _submitError = null;
+                  });
+                },
               ),
             ],
           ),
-          if (_presetMinutes == null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _hoursController,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
+          // “自定义”的两个输入框平滑展开，面板高度不猛跳。
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: _presetMinutes == null
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _hoursController,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: const InputDecoration(
+                              labelText: '小时',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _minutesController,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: const InputDecoration(
+                              labelText: '分钟',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
                       ],
-                      decoration: const InputDecoration(
-                        labelText: '小时',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      onChanged: (_) => setState(() {}),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _minutesController,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                      ],
-                      decoration: const InputDecoration(
-                        labelText: '分钟',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
         ],
       );
 
@@ -344,7 +399,7 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
             value: clockText(minutesFromTimeOfDay(_dailyEnd)),
             onTap: () => _pickTime(isStart: false),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Text('重复日期', style: theme.textTheme.labelLarge),
           const SizedBox(height: 6),
           Wrap(
@@ -355,13 +410,17 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
                 FilterChip(
                   label: Text(weekdayShort(day).substring(1)),
                   selected: _selectedDays.contains(day),
-                  onSelected: (selected) => setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                  }),
+                  onSelected: (selected) {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (selected) {
+                        _selectedDays.add(day);
+                      } else {
+                        _selectedDays.remove(day);
+                      }
+                      _submitError = null;
+                    });
+                  },
                 ),
             ],
           ),
@@ -386,20 +445,23 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
         value,
         style: theme.textTheme.titleSmall,
       ),
-      trailing: const Icon(Icons.chevron_right, size: 18),
+      trailing: const Icon(Icons.chevron_right, size: 20),
       onTap: onTap,
     );
   }
 
-  Widget _preview(ThemeData theme) => _note(theme, _previewText());
+  /// 预览行：校验失败时同一段文字就地变成 error 色。
+  /// 不能用 SnackBar——提示条会被这个面板挡住，用户只会觉得按钮“没反应”。
+  Widget _preview(ThemeData theme) =>
+      _note(theme, _previewText(), isError: _submitError != null);
 
   /// 一行说明文字：前面一个小图标，颜色比正文淡。配置时的预览、“锁定后不能解除”的提示都是它。
   Widget _note(ThemeData theme, String text, {bool isError = false}) {
-    final color = isError ? theme.colorScheme.error : theme.colorScheme.outline;
+    final color = isError ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.info_outline, size: 18, color: color),
+        Icon(Icons.info_outline, size: 20, color: color),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -443,7 +505,7 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
         if (start == end) return '开始和结束时刻不能相同。';
         final prefix = end <= start ? '次日 ' : '';
         return '将锁定「$label」：${formatDays(_selectedDays.toList())} '
-            '${clockText(start)} – $prefix${clockText(end)} 无法打开。';
+            '${clockText(start)} 至 $prefix${clockText(end)} 无法打开。';
     }
   }
 
@@ -492,34 +554,44 @@ class _LockConfigSheetState extends State<LockConfigSheet> {
   }
 
   Future<void> _submit() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-
-    final rule = _buildRule();
-    if (rule == null) {
-      messenger.showSnackBar(SnackBar(content: Text(_previewText())));
-      return;
-    }
-
-    final confirmed = await showConfirmLockSheet(
-      context,
-      appLabel: widget.app.label,
-      summary: lockRuleSummary(rule),
-      notice: lockCommitmentNotice(rule),
-    );
-    if (!confirmed || !mounted) return;
-
+    if (_submitting) return;
+    setState(() => _submitting = true);
     try {
-      await context.read<LockController>().lock(rule);
-      navigator.pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text('已锁定「${widget.app.label}」')),
-      );
-    } on PlatformException catch (error) {
-      // 面板还开着，原因写在面板里；提示条在它后面，看不见。
-      if (mounted) {
-        setState(() => _submitError = error.message ?? '锁定失败');
+      final rule = _buildRule();
+      if (rule == null) {
+        // 校验失败就地提示：预览行变红。提示条会被这个面板挡住，不能用。
+        if (mounted) setState(() => _submitError = _previewText());
+        return;
       }
+
+      // 先取好要用的东西再 await：二次确认面板关掉后这个 context 不能再用。
+      final messenger = ScaffoldMessenger.of(context);
+      final navigator = Navigator.of(context);
+      final confirmed = await showConfirmLockSheet(
+        context,
+        appLabel: widget.app.label,
+        summary: lockRuleSummary(rule),
+        notice: lockCommitmentNotice(rule),
+      );
+      if (!confirmed || !mounted) return;
+
+      if (mounted) setState(() => _locking = true);
+      try {
+        await context.read<LockController>().lock(rule);
+        navigator.pop();
+        messenger.showSnackBar(
+          SnackBar(content: Text('已为「${widget.app.label}」设置锁定')),
+        );
+      } on PlatformException catch (error) {
+        // 原生拒绝：面板还开着，原因写在面板里（提示条在它后面，看不见）。
+        if (mounted) {
+          setState(() => _submitError = error.message ?? '锁定失败');
+        }
+      } finally {
+        if (mounted) setState(() => _locking = false);
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 

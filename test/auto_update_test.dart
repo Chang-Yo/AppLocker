@@ -9,6 +9,7 @@ import 'package:app_locker/src/state/lock_controller.dart';
 import 'package:app_locker/src/state/permission_controller.dart';
 import 'package:app_locker/src/state/terms_controller.dart';
 import 'package:app_locker/src/state/update_controller.dart';
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -207,7 +208,7 @@ void main() {
 
     expect(latestRequests, 1);
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('发现新版本 v1.0.1'), findsOneWidget);
+    expect(find.text('发现新版本 1.0.1'), findsOneWidget);
     expect(find.text('测试更新'), findsOneWidget);
     expect(find.text('下载更新'), findsOneWidget);
     expect(update.autoPromptPending, isFalse, reason: '弹框已经接过这次提示');
@@ -215,7 +216,10 @@ void main() {
         reason: '用户还没点，不能自己下载或安装');
 
     await tester.tap(find.text('下载更新'));
-    await tester.pumpAndSettle();
+    // 下载中面板里是“不确定进度”的无限动画（拿不到文件总大小时的正确表现），
+    // pumpAndSettle 永远等不到它停；推一段测试时钟让面板切到下载阶段即可。
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await waitFor(tester, () => update.stage == UpdateStage.installing);
 
     final install = calls.singleWhere((call) => call.method == 'install');
@@ -254,7 +258,7 @@ void main() {
     await backgroundAndResume(tester);
     await waitFor(tester, () => latestRequests == 3);
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('发现新版本 v1.0.1'), findsOneWidget);
+    expect(find.text('发现新版本 1.0.1'), findsOneWidget);
   });
 
   testWidgets('未确认条款时不自动检查更新', (tester) async {
@@ -295,6 +299,91 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('发现新版本 v1.0.1'), findsOneWidget);
+    expect(find.text('发现新版本 1.0.1'), findsOneWidget);
+  });
+
+  testWidgets('清单带 sha256 且匹配：下载完照常交给系统安装器', (tester) async {
+    termsAccepted = true;
+    manifestBody =
+        '{"version":"1.0.1","notes":"测试更新","sha256":"${crypto.sha256.convert(apkBytes)}"}';
+    await tester.pumpWidget(buildApp());
+    await settleLoaded(tester);
+    await waitFor(tester, () => update.stage == UpdateStage.available);
+
+    await tester.tap(find.text('下载更新'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await waitFor(tester, () => update.stage == UpdateStage.installing);
+
+    expect(calls.where((call) => call.method == 'install'), isNotEmpty);
+    expect(File('${cache.path}/applocker-update.apk').readAsBytesSync(),
+        apkBytes, reason: '哈希对得上，交给系统安装器的就是完整下载的文件');
+  });
+
+  testWidgets('清单带的 sha256 对不上：不交给系统安装器，面板提示校验失败', (tester) async {
+    termsAccepted = true;
+    manifestBody = '{"version":"1.0.1","notes":"测试更新","sha256":"${'00' * 32}"}';
+    await tester.pumpWidget(buildApp());
+    await settleLoaded(tester);
+    await waitFor(tester, () => update.stage == UpdateStage.available);
+
+    await tester.tap(find.text('下载更新'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await waitFor(tester, () => update.stage == UpdateStage.downloadFailed);
+
+    expect(update.message, '安装包校验失败，请重新下载');
+    expect(calls.where((call) => call.method == 'install'), isEmpty,
+        reason: '校验不过的包绝不能进系统安装器');
+    expect(File('${cache.path}/applocker-update.apk').existsSync(), isFalse,
+        reason: '校验失败的安装包要当场删掉');
+    expect(find.text('下载没有完成'), findsOneWidget);
+  });
+
+  testWidgets('系统安装器取消后回到前台：回到“发现新版本”，可以再次更新', (tester) async {
+    termsAccepted = true;
+    await tester.pumpWidget(buildApp());
+    await settleLoaded(tester);
+    await waitFor(tester, () => update.stage == UpdateStage.available);
+
+    await tester.tap(find.text('下载更新'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await waitFor(tester, () => update.stage == UpdateStage.installing);
+    final installCalls = calls.where((call) => call.method == 'install').length;
+
+    // 模拟用户在系统安装器里点了取消，回到应用。
+    await backgroundAndResume(tester);
+    await waitFor(tester, () => update.stage == UpdateStage.available);
+
+    expect(update.stage, UpdateStage.available,
+        reason: '安装器被取消后阶段不能再停在“安装中”，否则哪里都点不动');
+    expect(calls.where((call) => call.method == 'install').length, installCalls,
+        reason: '取消安装不能触发重新下载');
+    expect(find.byType(AlertDialog), findsNothing,
+        reason: '自救只是恢复入口，不要再弹一次提示框');
+  });
+
+  testWidgets('系统安装器是对话框式界面：应用只 inactive 没 paused，取消后自救仍然生效',
+      (tester) async {
+    termsAccepted = true;
+    await tester.pumpWidget(buildApp());
+    await settleLoaded(tester);
+    await waitFor(tester, () => update.stage == UpdateStage.available);
+
+    await tester.tap(find.text('下载更新'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await waitFor(tester, () => update.stage == UpdateStage.installing);
+
+    // 模拟对话框式的系统安装器：应用只经过 inactive，没有 paused/hidden。
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await waitFor(tester, () => update.stage == UpdateStage.available);
+
+    expect(update.stage, UpdateStage.available,
+        reason: '对话框式安装器取消后，“安装中”也要被放回“发现新版本”');
   });
 }
