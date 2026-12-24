@@ -1,0 +1,74 @@
+/* 动效
+   只做进入、展开、悬停这几类有状态变化的动画；循环装饰动画一律不加。 */
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+/* 首屏进入：一次性淡入上移，按阅读顺序错开。 */
+.hero-copy > * {
+	animation: rise 0.4s var(--ease) both;
+}
+.hero-copy > :nth-child(2) {
+	animation-delay: 60ms;
+}
+.hero-copy > :nth-child(3) {
+	animation-delay: 120ms;
+}
+.hero-copy > :nth-child(4) {
+	animation-delay: 160ms;
+}
+.phone {
+	animation: rise 0.45s var(--ease) 100ms both;
+}
+
+/* 滚动进入视口时显现：main.js 给 <html> 加上 .js 后才生效，脚本不可用时内容照常显示。 */
+.js .reveal {
+	opacity: 0;
+	transform: translateY(14px);
+	transition:
+		opacity 0.38s var(--ease),
+		transform 0.38s var(--ease);
+	transition-delay: var(--reveal-delay, 0ms);
+}
+.js .reveal.in {
+	opacity: 1;
+	transform: none;
+}
+
+/* 面板格子悬停：只在有鼠标的设备上做，触屏不触发"粘住"的悬停态。 */
+@media (hover: hover) and (pointer: fine) {
+	.panel > li:not(.is-invert):hover {
+		background: var(--surface);
+	}
+}
+/* 显现动画期间同时保留背景色过渡，且背景色不受错峰延迟影响。 */
+.js .panel > li.reveal {
+	transition:
+		opacity 0.38s var(--ease) var(--reveal-delay, 0ms),
+		transform 0.38s var(--ease) var(--reveal-delay, 0ms),
+		background-color var(--dur) var(--ease);
+}
+
+/* FAQ 展开 / 收起的高度过渡。不支持的浏览器直接开合，不影响功能。 */
+@supports (interpolate-size: allow-keywords) {
+	:root {
+		interpolate-size: allow-keywords;
+	}
+	.faq details::details-content {
+		block-size: 0;
+		overflow-y: clip;
+		transition:
+			block-size 0.25s var(--ease),
+			content-visibility 0.25s allow-discrete;
+	}
+	.faq details[open]::details-content {
+		block-size: auto;
+	}
+}

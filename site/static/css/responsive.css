@@ -1,0 +1,117 @@
+/* 响应式：中屏 / 窄屏 / 小屏 / 触屏 / 减少动态效果 */
+
+/* 中屏 */
+@media (max-width: 1024px) {
+	.hero {
+		padding-block: var(--sp-8);
+	}
+	.section,
+	.final {
+		padding-block: var(--sp-8);
+	}
+	.panel-4,
+	.panel-6 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* 窄屏 */
+@media (max-width: 768px) {
+	:root {
+		--fs-48: 2.25rem;
+		--fs-32: 1.75rem;
+	}
+	.container {
+		padding-inline: var(--sp-2);
+	}
+	.header-inner {
+		gap: var(--sp-1);
+	}
+	.nav {
+		display: none;
+	}
+	.hero-grid {
+		grid-template-columns: 1fr;
+		gap: var(--sp-6);
+	}
+	.lead,
+	.section-lead {
+		font-size: var(--fs-16);
+	}
+	.panel-3,
+	.panel-4,
+	.panel-6 {
+		grid-template-columns: 1fr;
+	}
+	.band {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+	.section,
+	.final {
+		padding-block: var(--sp-6);
+	}
+	.phone {
+		width: 15rem;
+	}
+	.btn-large {
+		font-size: var(--fs-16);
+	}
+	.doc pre {
+		padding-inline-end: 4rem;
+	}
+}
+
+/* 小屏手机（如 320px 宽的机型）：收紧顶栏，避免品牌和按钮挤不下 */
+@media (max-width: 420px) {
+	.brand {
+		font-size: var(--fs-16);
+	}
+	.brand .mark {
+		width: 1.5rem;
+	}
+	.header-actions {
+		gap: var(--sp-0);
+	}
+	.lang-switch {
+		padding-inline: var(--sp-1);
+	}
+	.btn-small {
+		padding-inline: var(--sp-2);
+	}
+}
+
+/* 触屏：可点区域至少 44px */
+@media (pointer: coarse) {
+	.lang-switch,
+	.btn-small,
+	.theme-toggle {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 2.75rem;
+	}
+	.footer-links a {
+		padding-block: 0.625rem;
+	}
+	.copy {
+		min-height: 2.25rem;
+		padding-inline: var(--sp-2);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+	*,
+	*::before,
+	*::after {
+		transition: none !important;
+		animation: none !important;
+	}
+	.js .reveal {
+		opacity: 1 !important;
+		transform: none !important;
+	}
+}

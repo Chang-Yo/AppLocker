@@ -1,0 +1,300 @@
+/* 布局：顶栏、首屏、区块、隐私条、结尾、页脚 */
+
+/* 顶栏 */
+.site-header {
+	position: sticky;
+	top: 0;
+	z-index: 10;
+	background: var(--bg);
+	background: color-mix(in srgb, var(--bg) 88%, transparent);
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+	border-bottom: 1px solid var(--line);
+	transition: box-shadow 0.25s var(--ease);
+}
+/* main.js 在页面滚动后加上这个类，用阴影表示"内容在顶栏下面滚过"。 */
+.site-header.scrolled {
+	box-shadow: var(--shadow);
+}
+.header-inner {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-3);
+	height: var(--header-h);
+}
+.brand {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-1);
+	color: var(--text);
+	font-size: var(--fs-20);
+	font-weight: 500;
+}
+.brand:hover {
+	text-decoration: none;
+}
+.brand .mark {
+	width: 1.75rem;
+	height: auto;
+}
+.nav {
+	display: flex;
+	gap: var(--sp-0);
+	margin-inline-start: var(--sp-2);
+}
+.nav a {
+	padding: var(--sp-1) var(--sp-2);
+	border-radius: var(--r-pill);
+	color: var(--text-2);
+	font-size: var(--fs-14);
+	font-weight: 500;
+	transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.nav a:hover {
+	background: var(--surface-2);
+	color: var(--text);
+	text-decoration: none;
+}
+.header-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-1);
+	margin-inline-start: auto;
+}
+.lang-switch {
+	padding: var(--sp-1) var(--sp-2);
+	border-radius: var(--r-pill);
+	color: var(--text-2);
+	font-size: var(--fs-14);
+	font-weight: 500;
+}
+.lang-switch:hover {
+	background: var(--surface-2);
+	color: var(--text);
+	text-decoration: none;
+}
+
+/* 首屏 */
+.hero {
+	padding-block: var(--sp-12) var(--sp-8);
+	background: radial-gradient(60rem 28rem at 78% 0%, var(--glow), transparent 70%);
+}
+.hero-grid {
+	display: grid;
+	grid-template-columns: 1.1fr 0.9fr;
+	align-items: center;
+	gap: var(--sp-6);
+}
+.hero h1 {
+	font-size: var(--fs-48);
+	line-height: 1.15;
+	letter-spacing: -0.01em;
+}
+.lead {
+	margin-top: var(--sp-3);
+	color: var(--text-2);
+	font-size: var(--fs-20);
+	line-height: 1.6;
+}
+.hero-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--sp-1);
+	margin-top: var(--sp-4);
+}
+.meta {
+	margin-top: var(--sp-2);
+	color: var(--text-2);
+	font-size: var(--fs-14);
+}
+
+/* 手机示意 */
+.phone {
+	justify-self: center;
+	width: 17.5rem;
+	aspect-ratio: 9 / 18.5;
+	padding: var(--sp-1);
+	border-radius: 2.75rem;
+	background: var(--phone-frame);
+	box-shadow: var(--shadow);
+}
+.phone-screen {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+	padding: var(--sp-3);
+	border-radius: 2.25rem;
+	background: var(--phone-screen);
+	text-align: center;
+}
+.phone-mark {
+	width: 4rem;
+	height: auto;
+}
+.phone-label {
+	margin-top: var(--sp-3);
+	font-size: var(--fs-20);
+	font-weight: 500;
+}
+.phone-time {
+	margin-top: var(--sp-1);
+	font-size: var(--fs-32);
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.2;
+}
+.phone-sub {
+	margin-top: var(--sp-0);
+	color: var(--text-2);
+	font-size: var(--fs-14);
+}
+.phone-btn {
+	margin-top: var(--sp-4);
+	padding: var(--sp-1) var(--sp-3);
+	border-radius: var(--r-pill);
+	background: var(--accent);
+	color: var(--on-accent);
+	font-size: var(--fs-14);
+	font-weight: 500;
+}
+
+/* 区块 */
+.section {
+	padding-block: var(--sp-12);
+}
+.section-alt {
+	background: var(--surface);
+}
+.section h2,
+.final h2 {
+	font-size: var(--fs-32);
+	letter-spacing: -0.005em;
+}
+/* 章节编号：等宽小号数字，标在标题前面。 */
+.sec-index {
+	margin-inline-end: var(--sp-2);
+	color: var(--text-2);
+	font-family: var(--mono);
+	font-size: var(--fs-14);
+	font-weight: 400;
+	letter-spacing: 0.02em;
+	font-variant-numeric: tabular-nums;
+}
+.section-lead {
+	max-width: 40rem;
+	margin-top: var(--sp-2);
+	color: var(--text-2);
+	font-size: var(--fs-20);
+	line-height: 1.6;
+}
+.section-link {
+	margin-top: var(--sp-3);
+	font-weight: 500;
+}
+
+/* 隐私条 */
+.band {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-4);
+}
+
+/* 结尾 */
+.final {
+	padding-block: var(--sp-12);
+	text-align: center;
+	background: radial-gradient(48rem 20rem at 50% 100%, var(--glow), transparent 70%);
+}
+.final-inner {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+.final .btn {
+	margin-top: var(--sp-4);
+}
+
+/* 页脚 */
+.site-footer {
+	padding-block: var(--sp-4);
+	border-top: 1px solid var(--line);
+	color: var(--text-2);
+	font-size: var(--fs-14);
+}
+.footer-inner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-2);
+}
+.footer-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--sp-1) var(--sp-3);
+}
+.footer-links a {
+	color: var(--text-2);
+}
+.footer-links a:hover {
+	color: var(--text);
+}
+.footer-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--sp-2) var(--sp-4);
+}
+/* 主题开关：胶囊轨道 + 圆点，aria-checked 表示当前是否深色。 */
+.theme-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-1);
+	min-height: 2.25rem;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text-2);
+	font: inherit;
+	font-size: var(--fs-14);
+	cursor: pointer;
+	transition: color var(--dur) var(--ease);
+}
+.theme-toggle:hover {
+	color: var(--text);
+}
+.theme-toggle-track {
+	position: relative;
+	width: 2.25rem;
+	height: 1.25rem;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: var(--surface-2);
+	transition:
+		background-color var(--dur) var(--ease),
+		border-color var(--dur) var(--ease);
+}
+.theme-toggle-thumb {
+	position: absolute;
+	top: 2px;
+	inset-inline-start: 2px;
+	width: 0.875rem;
+	height: 0.875rem;
+	border-radius: 50%;
+	background: var(--text-2);
+	transition:
+		transform var(--dur) var(--ease),
+		background-color var(--dur) var(--ease);
+}
+.theme-toggle[aria-checked="true"] .theme-toggle-track {
+	border-color: var(--accent);
+	background: var(--accent);
+}
+.theme-toggle[aria-checked="true"] .theme-toggle-thumb {
+	transform: translateX(1rem);
+	background: var(--on-accent);
+}

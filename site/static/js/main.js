@@ -30,7 +30,7 @@
 		matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", sync);
 	}
 
-	// 页面滚动后，顶栏加一层阴影（样式见 style.css 的 .site-header.scrolled）。
+	// 页面滚动后，顶栏加一层阴影（样式见 css/layout.css 的 .site-header.scrolled）。
 	const header = document.querySelector(".site-header");
 	if (header) {
 		const onScroll = () => header.classList.toggle("scrolled", scrollY > 8);
@@ -38,15 +38,14 @@
 		onScroll();
 	}
 
-	// 内容滚进视口时淡入上移（样式见 style.css 的 .reveal）。
+	// 内容滚进视口时淡入上移（样式见 css/motion.css 的 .reveal）。
 	// 用户开启“减少动态效果”或浏览器太旧时不启用，内容直接显示。
 	if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
 		document.documentElement.classList.add("js");
 		const base = ".section:not(.final) > .container > ";
 		const groups = [
 			[`${base}h2, ${base}.section-lead, ${base}.section-link, ${base}.table-wrap, ${base}.req`, 0],
-			[".cards > .card", 60],
-			[".steps > li", 60],
+			[".panel > li", 60],
 			[".faq details", 40],
 			[".band > *", 60],
 			[".final-inner > *", 60],

@@ -1,0 +1,250 @@
+/* 组件：面板网格、表格、步骤、常见问题、文档页 */
+
+/* 面板网格
+   一块大面板 + 1px 发丝分隔线（网格底色透出 line 色），不再用独立的圆角卡片。
+   每块面板里最多一个 is-invert 反色格，用来打破节奏。 */
+.panel {
+	display: grid;
+	gap: 1px;
+	margin-top: var(--sp-4);
+	overflow: clip;
+	border: 1px solid var(--line);
+	border-radius: var(--r-md);
+	background: var(--line);
+}
+.panel > li {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	padding: var(--sp-3);
+	background: var(--bg);
+	transition: background-color var(--dur) var(--ease);
+}
+.panel-3 {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.panel-4 {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.panel-6 {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cell-icon {
+	display: inline-flex;
+	color: var(--text);
+}
+.cell-icon .icon {
+	width: 1.5rem;
+	height: 1.5rem;
+}
+.panel > li h3 {
+	margin-top: var(--sp-2);
+	font-size: var(--fs-20);
+}
+.panel > li p {
+	margin-top: var(--sp-1);
+	color: var(--text-2);
+}
+.panel > li .card-eg {
+	margin-top: var(--sp-2);
+	color: var(--text);
+	font-size: var(--fs-14);
+	font-weight: 500;
+}
+.panel > li.is-invert {
+	background: var(--text);
+	color: var(--bg);
+}
+.panel > li.is-invert .cell-icon {
+	color: var(--bg);
+}
+.panel > li.is-invert p {
+	color: var(--bg);
+	color: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+.panel > li.is-invert .card-eg {
+	color: var(--bg);
+}
+.tag {
+	display: inline-flex;
+	align-items: center;
+	padding: var(--sp-0) var(--sp-1);
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	color: var(--text-2);
+	font-size: var(--fs-12);
+	font-weight: 500;
+}
+.panel > li.is-invert .tag {
+	border-color: var(--bg);
+	border-color: color-mix(in srgb, var(--bg) 40%, transparent);
+	color: var(--bg);
+}
+
+/* 表格 */
+.table-wrap {
+	margin-top: var(--sp-4);
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	border: 1px solid var(--line);
+	border-radius: var(--r-md);
+}
+table {
+	width: 100%;
+	min-width: 36rem;
+	border-collapse: collapse;
+	font-size: var(--fs-14);
+}
+th,
+td {
+	padding: var(--sp-2) var(--sp-3);
+	border-bottom: 1px solid var(--line);
+	text-align: start;
+}
+tbody tr:last-child > * {
+	border-bottom: 0;
+}
+thead th {
+	background: var(--surface);
+	font-weight: 500;
+}
+tbody th {
+	color: var(--text-2);
+	font-weight: 400;
+}
+
+/* 步骤：面板里的细体大序号 */
+.step-num {
+	font-family: var(--mono);
+	font-size: var(--fs-32);
+	font-weight: 300;
+	line-height: 1;
+	color: var(--text-2);
+	font-variant-numeric: tabular-nums;
+}
+.req {
+	margin-top: var(--sp-4);
+	color: var(--text-2);
+}
+
+/* 常见问题 */
+.faq {
+	margin-top: var(--sp-4);
+	border-top: 1px solid var(--line);
+}
+.faq details {
+	border-bottom: 1px solid var(--line);
+}
+.faq summary {
+	position: relative;
+	padding: var(--sp-3) var(--sp-6) var(--sp-3) 0;
+	font-size: var(--fs-20);
+	font-weight: 500;
+	list-style: none;
+	cursor: pointer;
+}
+.faq summary::-webkit-details-marker {
+	display: none;
+}
+.faq summary::after {
+	content: "";
+	position: absolute;
+	inset-inline-end: var(--sp-1);
+	top: 50%;
+	width: 0.625rem;
+	height: 0.625rem;
+	border-right: 2px solid var(--text-2);
+	border-bottom: 2px solid var(--text-2);
+	transform: translateY(-70%) rotate(45deg);
+	transition: transform var(--dur) var(--ease);
+}
+.faq details[open] summary::after {
+	transform: translateY(-30%) rotate(-135deg);
+}
+.faq details p {
+	padding-bottom: var(--sp-3);
+	color: var(--text-2);
+}
+
+/* 文档页 */
+.doc {
+	padding-block: var(--sp-8) var(--sp-12);
+}
+.doc h1 {
+	font-size: var(--fs-32);
+}
+.doc .crumbs {
+	margin-bottom: var(--sp-2);
+	font-size: var(--fs-14);
+}
+.doc section {
+	margin-top: var(--sp-6);
+}
+.doc h2 {
+	font-size: var(--fs-24);
+}
+.doc p,
+.doc ul,
+.doc ol {
+	margin-top: var(--sp-2);
+}
+.doc ul {
+	padding-inline-start: var(--sp-3);
+	list-style: disc;
+}
+.doc ol {
+	padding-inline-start: var(--sp-3);
+	list-style: decimal;
+}
+.doc li + li {
+	margin-top: var(--sp-1);
+}
+.doc code {
+	padding: 0.125rem var(--sp-1);
+	border-radius: var(--r-sm);
+	background: var(--surface-2);
+	font-size: 0.9em;
+}
+.doc pre {
+	position: relative;
+	margin: var(--sp-2) 0 0;
+	padding: var(--sp-2) var(--sp-3);
+	padding-inline-end: 5rem;
+	overflow-x: auto;
+	border-radius: var(--r-md);
+	background: var(--surface-2);
+	font-size: var(--fs-14);
+	line-height: 1.6;
+}
+.doc pre code {
+	padding: 0;
+	background: none;
+	font-size: inherit;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.copy {
+	position: absolute;
+	inset-block-start: var(--sp-1);
+	inset-inline-end: var(--sp-1);
+	padding: var(--sp-0) var(--sp-2);
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: var(--bg);
+	color: var(--link);
+	font: inherit;
+	font-size: var(--fs-12);
+	font-weight: 500;
+	cursor: pointer;
+}
+.copy:hover {
+	background: var(--surface);
+}
+.not-found hr {
+	margin-block: var(--sp-6);
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.not-found p {
+	margin-top: var(--sp-2);
+}

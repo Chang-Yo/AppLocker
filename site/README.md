@@ -4,9 +4,12 @@ Cloudflare Worker 托管的官网、APK 下载和应用内更新的版本信息�
 
 ## 目录
 
-- `content/` —— 中英文文案（`zh.mjs` / `en.mjs`），页面文字都改这里
-- `static/` —— 样式、脚本、图标（`style.css`、`main.js`、`lang.js`、`theme.js`）
-- `scripts/build.ts` —— 把文案套进页面模板生成 `public/`；dev / deploy 前自动运行
+- `content/zh/`、`content/en/` —— 中英文文案：`home.ts` 首页、`docs.ts` 文档页、`index.ts` 公共字段（导航、页脚、404）
+- `static/css/` —— 样式按层拆开：`base.css` 变量与基础、`layout.css` 布局、`components.css` 组件、`motion.css` 动效、`responsive.css` 响应式；构建时按这个顺序拼成一个 `style.css`
+- `static/js/` —— 浏览器脚本（`main.js`、`lang.js`、`theme.js`）
+- `static/img/` —— 图标和分享图
+- `scripts/build.ts` —— 生成 `public/`：把文案套进模板、拼接样式、给资源名加哈希；dev / deploy 前自动运行
+- `scripts/templates/` —— 页面模板：`layout.ts` 骨架/顶栏/页脚、`home.ts` 首页、`docs.ts` 文档与 404、`shared.ts` 类型与工具
 - `scripts/dev.ps1` —— 本地开发服务器的启停脚本（需要 PowerShell 7 / `pwsh`）
 - `scripts/mock-github.test.mjs` —— 本地模拟 GitHub API，测试 `/api/sync` 用
 - `src/worker.ts` —— Worker：`/download/*` 从 R2 读文件，`/api/sync` 把 GitHub Release 同步到 R2
