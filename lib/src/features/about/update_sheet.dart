@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/update_controller.dart';
+import 'update_notes.dart';
 
 /// 发现新版本时从底部浮起的面板：用户确认 → 下载 → 交给系统安装器。
 Future<void> showUpdateSheet(BuildContext context) {
@@ -42,7 +43,7 @@ Future<bool> showUpdatePrompt(BuildContext context) async {
                 const SizedBox(height: 12),
               ],
               if (info.notes.isNotEmpty) ...[
-                Text(info.notes),
+                UpdateNotes(info.notes),
                 const SizedBox(height: 12),
               ],
               Text(
@@ -198,7 +199,7 @@ class _UpdateSheetState extends State<UpdateSheet> with WidgetsBindingObserver {
             ),
           ] else ...[
             if (update.update?.notes.isNotEmpty ?? false) ...[
-              Text(update.update!.notes),
+              UpdateNotes(update.update!.notes),
               const SizedBox(height: 8),
             ],
             Text(
