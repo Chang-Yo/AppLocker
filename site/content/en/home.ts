@@ -8,8 +8,12 @@ export default {
 		sub: "Lock an app for a set time. Pick one and choose how long; until the time is up, it won’t open.",
 		cta: "Download APK",
 		more: "How protection works",
-		lockHint: "Drag to spin · Click to unlock",
-		lockAria: "AppLocker 3D padlock: drag to spin, click to lock or unlock",
+		mock: {
+			label: "This app is locked",
+			remaining: "Time left",
+			until: "Locked until 18:00",
+			button: "Go home",
+		},
 	},
 	modes: {
 		id: "features",
@@ -100,4 +104,9 @@ export default {
 		],
 	},
 	final: { h2: "Give it a try", cta: "Download APK" },
+	scene: {
+		label: "Scroll demo: distracting apps stream in, then a padlock rises and snaps shut",
+		a: "The apps that pull you in. One after another.",
+		b: "Lock them. And it goes quiet.",
+	},
 };

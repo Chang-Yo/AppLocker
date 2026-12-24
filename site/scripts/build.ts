@@ -9,6 +9,7 @@ import { transform } from "esbuild";
 
 import en from "../content/en/index.ts";
 import zh from "../content/zh/index.ts";
+import { APP_ICONS } from "./app-icons.ts";
 import { docPage, notFoundPage } from "./templates/docs.ts";
 import { homePage } from "./templates/home.ts";
 import { ORIGIN, pageUrl, type Assets, type Doc, type Lang } from "./templates/shared.ts";
@@ -87,7 +88,7 @@ async function main(): Promise<void> {
 	}
 
 	for (const lang of LANGS) {
-		await write(join(lang.prefix.slice(1), "index.html"), homePage(lang, assets));
+		await write(join(lang.prefix.slice(1), "index.html"), homePage(lang, assets, APP_ICONS));
 		for (const key of ["deep", "privacy"] as const) {
 			const d: Doc = lang.docs[key];
 			await write(join(lang.prefix.slice(1), d.path, "index.html"), docPage(lang, key, assets));

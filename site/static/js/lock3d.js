@@ -1,19 +1,21 @@
-// 首屏的 3D 挂锁（three.js）：程序化建模，可拖动旋转、点击开合。
+// 滚动叙事区里的 3D 挂锁（three.js）：
+// 随着页面向下滚动，挂锁从画面下方升到正中，继续滚动锁梁加速扣合、锁孔闪一下。
+// 几何全部程序化生成（圆角锁身 + U 形锁梁 + 黄色锁孔），延续品牌蓝黄配色。
 // 构建时 scripts/build.ts 会把下面这行的 "three" 换成带哈希的本地 three.js 模块。
 import * as THREE from "three";
 
-const stage = document.querySelector("[data-lock-stage]");
-if (stage) setup(stage);
+const sceneEl = document.querySelector("[data-lock-scene]");
+if (sceneEl) setup(sceneEl);
 
-function setup(stage) {
-	const canvas = stage.querySelector(".lock-canvas");
+function setup(sceneEl) {
+	const canvas = sceneEl.querySelector("[data-lock-scene-canvas]");
 	const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
 
 	let renderer;
 	try {
 		renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
 	} catch {
-		stage.classList.add("is-static");
+		sceneEl.classList.add("is-static");
 		return;
 	}
 	renderer.setClearColor(0x000000, 0);
@@ -24,14 +26,14 @@ function setup(stage) {
 	const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 40);
 	camera.position.set(0, 0.2, 6.8);
 
-	// ---------------------------------------------------------------------
-	// 建模：圆角锁身 + U 形锁梁（可抬起转开） + 黄色锁孔
 	const rig = new THREE.Group();
 	scene.add(rig);
 	const lock = new THREE.Group();
-	lock.position.y = -0.12;
+	lock.position.y = -0.35;
 	rig.add(lock);
 
+	// ---------------------------------------------------------------------
+	// 建模：圆角锁身 + U 形锁梁（可抬起转开） + 黄色锁孔
 	const roundedRect = (w, h, r) => {
 		const s = new THREE.Shape();
 		const x = -w / 2;
@@ -126,144 +128,83 @@ function setup(stage) {
 	scene.add(warmLight);
 
 	// ---------------------------------------------------------------------
-	// 交互状态
-	const S = {
-		yaw: -0.35,
-		yawVel: 0,
-		tilt: 0.12,
-		tiltTarget: 0.12,
-		open: 0,
-		openVel: 0,
-		locked: true,
-		flash: 0,
-		t: 0,
-		drag: { down: false, id: -1, x: 0, y: 0, moved: 0, suppressClick: false },
+	// 滚动驱动的姿态（与 canvas.js 的进度分段对齐）：
+	//   0.56 → 0.86  从下方升到正中并转正
+	//   0.86 → 0.92  锁梁加速扣合
+	//   0.91 → 1.0   锁孔爆闪、锁身一弹，之后轻微悬浮
+	// 升起前挂锁藏在画面下方多远：按相机距离算，保证任何宽高比下都完全在画外
+	let riseFrom = -4.4;
+	const pose = (p, t) => {
+		const riseT = Math.min(1, Math.max(0, (p - 0.56) / 0.3));
+		const rise = 1 - Math.pow(1 - riseT, 3);
+		const idle = p > 0.92 && !reduceQuery.matches;
+		rig.position.y = riseFrom * (1 - rise) + (idle ? Math.sin(t * 1.1) * 0.03 : 0);
+		rig.rotation.y = 0.95 - 1.1 * rise + (idle ? Math.sin(t * 0.5) * 0.07 : 0);
+		rig.rotation.x = 0.3 - 0.22 * rise;
+
+		const closeT = Math.min(1, Math.max(0, (p - 0.86) / 0.06));
+		const open = 1 - closeT * closeT; // 前慢后快，最后一刻"咔哒"扣上
+		shacklePivot.position.y = 0.72 + open * 0.32;
+		shacklePivot.rotation.y = open * 0.95;
+		shacklePivot.rotation.z = -open * 0.06;
+
+		const flash = p < 0.91 ? 0 : p < 0.94 ? (p - 0.91) / 0.03 : Math.max(0, 1 - (p - 0.94) / 0.06);
+		const scale = 0.8 * (1 + flash * 0.035);
+		rig.scale.set(scale, scale, scale);
+		khMat.emissiveIntensity = 0.5 + flash * 1.9 + (p < 0.86 ? 0.15 : 0);
 	};
 
-	stage.setAttribute("aria-pressed", "true");
-	const setLocked = (locked) => {
-		S.locked = locked;
-		stage.setAttribute("aria-pressed", String(locked));
-		S.flash = 1;
+	const progress = () => {
+		const span = sceneEl.offsetHeight - innerHeight;
+		if (span <= 0) return 0;
+		const p = -sceneEl.getBoundingClientRect().top / span;
+		return Math.min(1, Math.max(0, p));
 	};
 
-	stage.addEventListener("pointerdown", (e) => {
-		if (e.button !== undefined && e.button !== 0) return;
-		S.drag.down = true;
-		S.drag.id = e.pointerId;
-		S.drag.x = e.clientX;
-		S.drag.y = e.clientY;
-		S.drag.moved = 0;
-		S.drag.suppressClick = false;
-		S.yawVel = 0;
-		try {
-			stage.setPointerCapture(e.pointerId);
-		} catch {}
-	});
-	stage.addEventListener("pointermove", (e) => {
-		if (!S.drag.down || e.pointerId !== S.drag.id) return;
-		const dx = e.clientX - S.drag.x;
-		const dy = e.clientY - S.drag.y;
-		S.drag.x = e.clientX;
-		S.drag.y = e.clientY;
-		S.drag.moved += Math.abs(dx) + Math.abs(dy);
-		if (S.drag.moved > 8) S.drag.suppressClick = true;
-		S.yaw += dx * 0.008;
-		S.yawVel = dx * 0.008 * 60; // 释放后的惯性
-		S.tiltTarget = Math.max(-0.55, Math.min(0.8, S.tiltTarget + dy * 0.004));
-	});
-	const endDrag = (e) => {
-		if (!S.drag.down || (e.pointerId !== undefined && e.pointerId !== S.drag.id)) return;
-		S.drag.down = false;
-		try {
-			stage.releasePointerCapture(S.drag.id);
-		} catch {}
+	const drawStatic = () => {
+		pose(1, 0);
+		renderer.render(scene, camera);
 	};
-	stage.addEventListener("pointerup", endDrag);
-	stage.addEventListener("pointercancel", endDrag);
-	// 点按（没怎么拖动）切换开合；键盘回车/空格也会触发 click
-	stage.addEventListener("click", () => {
-		if (S.drag.suppressClick) {
-			S.drag.suppressClick = false;
-			return;
-		}
-		setLocked(!S.locked);
-	});
 
-	// ---------------------------------------------------------------------
-	// 尺寸与循环
 	const resize = () => {
-		const w = stage.clientWidth;
-		const h = stage.clientHeight;
+		const w = canvas.clientWidth;
+		const h = canvas.clientHeight;
 		if (!w || !h) return;
 		renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 		renderer.setSize(w, h, false);
-		camera.aspect = w / h;
+		const aspect = w / h;
+		camera.aspect = aspect;
+		// 竖屏时相机往后退一点，保证整把锁都在画面里
+		camera.position.z = Math.max(6.8, 1.25 / (Math.tan((30 * Math.PI) / 360) * aspect));
 		camera.updateProjectionMatrix();
+		riseFrom = -(camera.position.z * Math.tan((30 * Math.PI) / 360) + 2.6);
+		if (reduceQuery.matches) drawStatic();
 	};
-	new ResizeObserver(resize).observe(stage);
-	resize();
 
 	let visible = true;
 	new IntersectionObserver(
 		(entries) => {
 			for (const en of entries) visible = en.isIntersecting;
 		},
-		{ rootMargin: "80px" },
-	).observe(stage);
+		{ rootMargin: "120px" },
+	).observe(sceneEl);
 
 	let last = 0;
-	const update = (dt) => {
-		const reduce = reduceQuery.matches;
-		S.t += dt;
-
-		if (!reduce) {
-			if (!S.drag.down) {
-				S.yaw += S.yawVel * dt; // 惯性
-				S.yawVel *= Math.exp(-dt * 2.6);
-				S.yaw += 0.22 * dt; // 缓慢自转
-			}
-		}
-		S.tilt += (S.tiltTarget - S.tilt) * Math.min(1, dt * 7);
-		rig.rotation.y = S.yaw;
-		rig.rotation.x = S.tilt;
-		if (!reduce) {
-			rig.position.y = Math.sin(S.t * 1.1) * 0.045;
-			rig.rotation.z = Math.sin(S.t * 0.7) * 0.015;
-		}
-
-		// 锁梁开合：带一点回弹的弹簧；减少动态效果时直接切换
-		const target = S.locked ? 0 : 1;
-		if (reduce) {
-			S.open = target;
-			S.openVel = 0;
-		} else {
-			const acc = (target - S.open) * 90 - S.openVel * 13;
-			S.openVel += acc * dt;
-			S.open += S.openVel * dt;
-			S.open = Math.max(-0.08, Math.min(1.12, S.open));
-		}
-		shacklePivot.position.y = 0.72 + S.open * 0.32;
-		shacklePivot.rotation.y = S.open * 0.95;
-		shacklePivot.rotation.z = -S.open * 0.06;
-
-		// 切换瞬间：锁孔亮一下，锁身轻轻一弹
-		S.flash *= Math.exp(-dt * 4.2);
-		khMat.emissiveIntensity = 0.5 + S.flash * 1.9 + (S.locked ? 0 : 0.25);
-		const pulse = 1 + S.flash * 0.025;
-		rig.scale.set(pulse, pulse, pulse);
-	};
-
+	let clock = 0;
 	const loop = (now) => {
 		requestAnimationFrame(loop);
-		if (document.hidden || !visible) {
+		if (reduceQuery.matches || document.hidden || !visible) {
 			last = 0;
 			return;
 		}
 		const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
 		last = now;
-		update(dt);
+		clock += dt;
+		pose(progress(), clock);
 		renderer.render(scene, camera);
 	};
+
+	new ResizeObserver(resize).observe(canvas);
+	resize();
 	requestAnimationFrame(loop);
 }

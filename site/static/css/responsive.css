@@ -49,14 +49,17 @@
 	.section {
 		--section-pad: var(--sp-6);
 	}
-	.lock-stage {
-		width: min(100%, 17rem);
+	.phone {
+		width: 15rem;
 	}
 	.btn-large {
 		font-size: var(--fs-16);
 	}
 	.doc pre {
 		padding-inline-end: 4rem;
+	}
+	.scene-line {
+		font-size: var(--fs-20);
 	}
 }
 

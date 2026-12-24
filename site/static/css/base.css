@@ -58,6 +58,8 @@
 	--feature-fg-soft: #e8f0fe;
 	--mark: rgb(251 188 4 / 0.28);
 	--glow-warm: rgb(251 188 4 / 0.16);
+	--phone-frame: #202124;
+	--phone-screen: #f8f9fa;
 	--link: #1a73e8;
 	--glow: #e8f0fe;
 	--shadow: 0 1px 2px rgb(60 64 67 / 0.15), 0 2px 6px 2px rgb(60 64 67 / 0.1);
@@ -75,6 +77,8 @@
 		--feature-fg-soft: #e8f0fe;
 		--mark: rgb(253 214 99 / 0.2);
 		--glow-warm: rgb(253 214 99 / 0.1);
+		--phone-frame: #3c4043;
+		--phone-screen: #202124;
 		--bg: #202124;
 		--surface: #292a2d;
 		--surface-2: #35363a;
@@ -99,6 +103,8 @@
 	--feature-fg-soft: #e8f0fe;
 	--mark: rgb(253 214 99 / 0.2);
 	--glow-warm: rgb(253 214 99 / 0.1);
+	--phone-frame: #3c4043;
+	--phone-screen: #202124;
 	--bg: #202124;
 	--surface: #292a2d;
 	--surface-2: #35363a;
@@ -165,7 +171,8 @@ h3 {
 .panel > li p,
 .faq details p,
 .doc p,
-.doc li {
+.doc li,
+.phone-sub {
 	text-wrap: pretty;
 }
 a {

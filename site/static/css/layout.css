@@ -127,50 +127,56 @@
 	font-size: var(--fs-14);
 }
 
-/* 3D 挂锁舞台：canvas.js 的倒计时表盘围着它转，lock3d.js 在里面画可交互的锁 */
-.lock-stage {
-	position: relative;
+/* 手机示意 */
+.phone {
 	justify-self: center;
-	width: min(100%, 24rem);
-	aspect-ratio: 1;
-	display: grid;
-	place-items: center;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: inherit;
-	cursor: grab;
-	touch-action: pan-y;
-	user-select: none;
-	-webkit-tap-highlight-color: transparent;
+	width: 17.5rem;
+	aspect-ratio: 9 / 18.5;
+	padding: var(--sp-1);
+	border-radius: 2.75rem;
+	background: var(--phone-frame);
+	box-shadow: var(--shadow);
 }
-.lock-stage:active {
-	cursor: grabbing;
-}
-.lock-canvas {
-	display: block;
-	width: 100%;
+.phone-screen {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
 	height: 100%;
-}
-.lock-hint {
-	position: absolute;
-	inset-inline: 0;
-	bottom: 0;
-	color: var(--text-2);
-	font-size: var(--fs-12);
+	padding: var(--sp-3);
+	border-radius: 2.25rem;
+	background: var(--phone-screen);
 	text-align: center;
-	pointer-events: none;
 }
-.lock-fallback {
-	display: none;
+.phone-mark {
+	width: 4rem;
+	height: auto;
 }
-/* WebGL 不可用时退化成静态 SVG 挂锁 */
-.lock-stage.is-static .lock-canvas {
-	display: none;
+.phone-label {
+	margin-top: var(--sp-3);
+	font-size: var(--fs-20);
+	font-weight: 500;
 }
-.lock-stage.is-static .lock-fallback {
-	display: grid;
-	place-items: center;
+.phone-time {
+	margin-top: var(--sp-1);
+	font-size: var(--fs-32);
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.2;
+}
+.phone-sub {
+	margin-top: var(--sp-0);
+	color: var(--text-2);
+	font-size: var(--fs-14);
+}
+.phone-btn {
+	margin-top: var(--sp-4);
+	padding: var(--sp-1) var(--sp-3);
+	border-radius: var(--r-pill);
+	background: var(--accent);
+	color: var(--on-accent);
+	font-size: var(--fs-14);
+	font-weight: 500;
 }
 
 /* 区块 */

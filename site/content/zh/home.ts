@@ -8,8 +8,12 @@ export default {
 		sub: "给应用设一段锁定时间。选一个应用，设好时长，时间没到，它就打不开。",
 		cta: "下载 APK",
 		more: "了解防护方式",
-		lockHint: "拖动旋转 · 点击开锁",
-		lockAria: "AppLocker 3D 挂锁：拖动旋转，点击开锁或上锁",
+		mock: {
+			label: "此应用已锁定",
+			remaining: "剩余时间",
+			until: "锁定至 18:00",
+			button: "返回桌面",
+		},
 	},
 	modes: {
 		id: "features",
@@ -100,4 +104,9 @@ export default {
 		],
 	},
 	final: { h2: "现在就试试", cta: "下载 APK" },
+	scene: {
+		label: "滚动演示：分心的应用涌来，挂锁升起并扣上",
+		a: "让你分心的应用，一个接一个。",
+		b: "锁上，就安静了。",
+	},
 };

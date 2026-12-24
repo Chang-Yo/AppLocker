@@ -182,8 +182,8 @@
 		rec.w = w;
 		rec.h = h;
 
-		// 锚点：表盘围着 3D 挂锁舞台，波纹围着结尾的下载按钮
-		const anchor = document.querySelector(rec.scene === "dial" ? ".lock-stage" : ".final .btn-large");
+		// 锚点：表盘围着手机示意图，波纹围着结尾的下载按钮
+		const anchor = document.querySelector(rec.scene === "dial" ? ".phone" : ".final .btn-large");
 		let center = { x: w / 2, y: h / 2 };
 		let anchorW = 0;
 		if (anchor) {
@@ -270,4 +270,124 @@
 		attributeFilter: ["data-theme"],
 	});
 	matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refreshPalette);
+
+	// -----------------------------------------------------------------------
+	// 滚动叙事区：应用图标飞入、文案交叉淡换、扣锁冲击波（3D 挂锁见 lock3d.js）
+
+	const sceneEl = document.querySelector("[data-lock-scene]");
+	if (sceneEl) {
+		const sticky = sceneEl.querySelector(".scene-sticky");
+		const tiles = [...sceneEl.querySelectorAll(".app-tile")];
+		const lineA = sceneEl.querySelector(".scene-line-a");
+		const lineB = sceneEl.querySelector(".scene-line-b");
+		const ring = sceneEl.querySelector(".scene-ring");
+		const clamp01 = (x) => Math.min(1, Math.max(0, x));
+		const smooth = (x) => {
+			const c = clamp01(x);
+			return c * c * (3 - 2 * c);
+		};
+		// 固定的伪随机：每个图标的位置、延迟每次加载都一致
+		const rnd = (i) => {
+			const x = Math.sin(i * 12.9898 + 4.1414) * 43758.5453;
+			return x - Math.floor(x);
+		};
+		let items = [];
+
+		const progress = () => {
+			const span = sceneEl.offsetHeight - innerHeight;
+			if (span <= 0) return 0;
+			return clamp01(-sceneEl.getBoundingClientRect().top / span);
+		};
+
+		const apply = () => {
+			if (!items.length) return;
+			const p = motionQuery.matches ? 1 : progress();
+			const dim = smooth((p - 0.62) / 0.22); // 锁升起时应用退后变暗
+			for (const it of items) {
+				if (!it) continue;
+				const a = clamp01((p - it.delay) / 0.28);
+				const e = 1 - Math.pow(1 - a, 3);
+				const inv = 1 - e;
+				const scale = (0.5 + 0.5 * e) * (1 - 0.16 * dim);
+				const opacity = clamp01(a * 3) * (1 - 0.84 * dim);
+				it.el.style.transform = `translate(${(it.x + it.ux * it.out * inv).toFixed(1)}px, ${(it.y + it.uy * it.out * inv).toFixed(1)}px) rotate(${(it.rot + it.side * 46 * inv).toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+				it.el.style.opacity = opacity.toFixed(3);
+			}
+			lineA.style.opacity = (1 - smooth((p - 0.44) / 0.1)).toFixed(3);
+			const inB = smooth((p - 0.66) / 0.1);
+			lineB.style.opacity = inB.toFixed(3);
+			lineB.style.transform = `translate(-50%, ${((1 - inB) * 14).toFixed(1)}px)`;
+			// 扣锁瞬间的冲击波（和 lock3d.js 里锁梁闭合的时刻对齐）
+			const wave = clamp01((p - 0.92) / 0.08);
+			ring.style.opacity = (wave > 0 && wave < 1 ? (1 - wave) * 0.85 : 0).toFixed(3);
+			ring.style.transform = `translate(-50%, -50%) scale(${(0.45 + wave * 1.35).toFixed(3)})`;
+		};
+
+		const measure = () => {
+			const w = sticky.clientWidth;
+			const h = sticky.clientHeight;
+			if (!w || !h) return;
+			const small = w < 640;
+			const cols = small ? 4 : Math.max(5, Math.min(8, Math.round(w / 180)));
+			const rows = small ? 5 : Math.ceil(tiles.length / cols);
+			const maxTiles = Math.min(tiles.length, cols * rows);
+			const usedRows = Math.ceil(maxTiles / cols);
+			const gap = small ? 18 : 28;
+			const size = Math.min(
+				small ? 60 : 128,
+				(w * 0.94 - (cols - 1) * gap) / cols,
+				(h * 0.72 - (usedRows - 1) * gap) / usedRows,
+			);
+			const totalW = cols * size + (cols - 1) * gap;
+			const totalH = usedRows * size + (usedRows - 1) * gap;
+			const startX = (w - totalW) / 2;
+			const startY = (h - totalH) / 2 + (small ? -8 : 14);
+			items = [];
+			for (let i = 0; i < tiles.length; i++) {
+				const el = tiles[i];
+				if (i >= maxTiles) {
+					el.style.display = "none";
+					items.push(null);
+					continue;
+				}
+				el.style.display = "";
+				el.style.width = `${Math.round(size)}px`;
+				el.style.height = `${Math.round(size)}px`;
+				const col = i % cols;
+				const row = Math.floor(i / cols);
+				const x = startX + col * (size + gap) + (rnd(i * 3 + 1) - 0.5) * gap * 0.8;
+				const y = startY + row * (size + gap) + (rnd(i * 3 + 2) - 0.5) * gap * 0.8;
+				const dx = x + size / 2 - w / 2;
+				const dy = y + size / 2 - h / 2;
+				const dist = Math.hypot(dx, dy) || 1;
+				items.push({
+					el,
+					x,
+					y,
+					ux: dx / dist,
+					uy: dy / dist,
+					out: Math.max(w, h) * 0.85,
+					rot: (rnd(i * 3 + 3) - 0.5) * 16,
+					delay: rnd(i * 7 + 5) * 0.34,
+					side: dx >= 0 ? 1 : -1,
+				});
+			}
+			apply();
+		};
+
+		let queued = 0;
+		addEventListener(
+			"scroll",
+			() => {
+				if (queued || motionQuery.matches) return;
+				queued = requestAnimationFrame(() => {
+					queued = 0;
+					apply();
+				});
+			},
+			{ passive: true },
+		);
+		new ResizeObserver(measure).observe(sticky);
+		measure();
+	}
 })();

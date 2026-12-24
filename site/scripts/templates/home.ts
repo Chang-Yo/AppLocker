@@ -1,9 +1,16 @@
-// 首页模板：hero、功能面板、防护强度、安装步骤、FAQ、结尾。
-import { type Assets, type Lang, esc, fill, icon, ORIGIN, pagePath, pageUrl } from "./shared.ts";
+// 首页模板：hero、功能面板、滚动叙事、防护强度、安装步骤、FAQ、结尾。
+import type { AppIcon } from "../app-icons.ts";
+import { type Assets, type Lang, esc, fill, icon, MARK, ORIGIN, pagePath, pageUrl } from "./shared.ts";
 import { layout } from "./layout.ts";
 
-export function homePage(lang: Lang, assets: Assets): string {
+export function homePage(lang: Lang, assets: Assets, apps: AppIcon[]): string {
 	const h = lang.home;
+	const mock = h.hero.mock;
+
+	// 滚动叙事区里飞来飞去的应用图标（圆角方块品牌色底 + 白色/深色字形）
+	const tile = (a: AppIcon): string =>
+		`<span class="app-tile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#${a.hex}"/><path transform="translate(10 10) scale(1.1667)" d="${a.path}" fill="${a.dark ? "#202124" : "#ffffff"}"/></svg></span>`;
+	const tiles = apps.map(tile).join("\n");
 
 	// 面板里的格子；invert 指定哪个格子用反色块（-1 表示没有）。
 	const cells = (
@@ -67,11 +74,28 @@ ${dl()}
 </div>
 ${meta}
 </div>
-<button class="lock-stage" type="button" data-lock-stage aria-label="${esc(h.hero.lockAria)}" aria-pressed="true">
-<canvas class="lock-canvas" aria-hidden="true"></canvas>
-<span class="lock-fallback" aria-hidden="true"><svg viewBox="0 0 64 64" width="128" height="128" fill="none"><path d="M20 28V22a12 12 0 0 1 24 0v6" stroke="#1967d2" stroke-width="5" stroke-linecap="round"/><rect x="12" y="28" width="40" height="28" rx="7" fill="#1a73e8"/><circle cx="32" cy="40" r="4.5" fill="#fbbc04"/><path d="M30 43h4l2 8h-8z" fill="#fbbc04"/></svg></span>
-<span class="lock-hint" aria-hidden="true">${h.hero.lockHint}</span>
-</button>
+<div class="phone" aria-hidden="true">
+<div class="phone-screen">
+${MARK.replace('class="mark"', 'class="mark phone-mark"').replace('width="32" height="35"', 'width="64" height="70"')}
+<p class="phone-label">${mock.label}</p>
+<p class="phone-time" data-countdown="5076">01:24:36</p>
+<p class="phone-sub">${mock.remaining} · ${mock.until}</p>
+<span class="phone-btn">${mock.button}</span>
+</div>
+</div>
+</div>
+</section>
+
+<section class="scene" data-lock-scene aria-label="${esc(h.scene.label)}">
+<div class="scene-sticky">
+<canvas class="scene-canvas" data-lock-scene-canvas aria-hidden="true"></canvas>
+<span class="scene-fallback" aria-hidden="true"><svg viewBox="0 0 64 64" width="160" height="160" fill="none"><path d="M20 28V22a12 12 0 0 1 24 0v6" stroke="#1967d2" stroke-width="5" stroke-linecap="round"/><rect x="12" y="28" width="40" height="28" rx="7" fill="#1a73e8"/><circle cx="32" cy="40" r="4.5" fill="#fbbc04"/><path d="M30 43h4l2 8h-8z" fill="#fbbc04"/></svg></span>
+<div class="scene-apps" aria-hidden="true">
+${tiles}
+</div>
+<p class="scene-line scene-line-a" aria-hidden="true">${h.scene.a}</p>
+<p class="scene-line scene-line-b" aria-hidden="true">${h.scene.b}</p>
+<span class="scene-ring" aria-hidden="true"></span>
 </div>
 </section>
 

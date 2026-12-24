@@ -75,6 +75,17 @@
 		}
 	}
 
+	// 首屏手机示意图里的倒计时。
+	const countdown = document.querySelector("[data-countdown]");
+	if (countdown && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		let left = Number(countdown.dataset.countdown);
+		const pad = (n) => String(n).padStart(2, "0");
+		setInterval(() => {
+			left = left > 0 ? left - 1 : Number(countdown.dataset.countdown);
+			countdown.textContent = `${pad(Math.floor(left / 3600))}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}`;
+		}, 1000);
+	}
+
 	// 用最新版本信息更新下载按钮和说明。读不到时保留页面里的默认内容。
 	const releases = document.querySelectorAll("[data-release]");
 	if (releases.length) {
