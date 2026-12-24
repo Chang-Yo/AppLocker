@@ -42,12 +42,10 @@
 	// 用户开启“减少动态效果”或浏览器太旧时不启用，内容直接显示。
 	if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
 		document.documentElement.classList.add("js");
-		const base = ".section:not(.final) > .container > ";
 		const groups = [
-			[`${base}h2, ${base}.section-lead, ${base}.section-link, ${base}.table-wrap, ${base}.req`, 0],
-			[".panel > li", 60],
+			[".section-head, .faq-head, .section-link, .compare, .req, .privacy-banner, .ticker-wrap", 0],
+			[".mode, .bento-cell, .tier, .step", 60],
 			[".faq details", 40],
-			[".band > *", 60],
 			[".final-inner > *", 60],
 			[".doc section", 0],
 		];
@@ -72,6 +70,18 @@
 				}
 				observer.observe(el);
 			}
+		}
+	}
+
+	// 指针光斑：鼠标在重点卡片、隐私横幅上移动时，把指针位置写进 --mx / --my，
+	// 由 css/components.css 的 .spot::after 画出一团跟着走的光。
+	if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+		for (const el of document.querySelectorAll(".spot")) {
+			el.addEventListener("pointermove", (e) => {
+				const r = el.getBoundingClientRect();
+				el.style.setProperty("--mx", `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+				el.style.setProperty("--my", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+			});
 		}
 	}
 

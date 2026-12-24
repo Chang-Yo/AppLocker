@@ -1,5 +1,5 @@
 /* 动效
-   只做进入、展开、悬停这几类有状态变化的动画；循环装饰动画一律不加。 */
+   进入、展开、悬停这几类有状态变化的动画；循环装饰动画只有一条关键词滚动条，减少动态效果时停止。 */
 @keyframes rise {
 	from {
 		opacity: 0;
@@ -28,32 +28,22 @@
 	animation: rise 0.45s var(--ease) 100ms both;
 }
 
-/* 滚动进入视口时显现：main.js 给 <html> 加上 .js 后才生效，脚本不可用时内容照常显示。 */
+/* 滚动进入视口时显现：main.js 给 <html> 加上 .js 后才生效，脚本不可用时内容照常显示。
+   用动画而不是 transition，动画播完后不占用 transform，卡片悬停的位移/阴影过渡不受影响。 */
+@keyframes reveal-in {
+	from {
+		opacity: 0;
+		transform: translateY(20px);
+	}
+}
 .js .reveal {
 	opacity: 0;
-	transform: translateY(14px);
-	transition:
-		opacity 0.38s var(--ease),
-		transform 0.38s var(--ease);
-	transition-delay: var(--reveal-delay, 0ms);
+	transform: translateY(20px);
 }
 .js .reveal.in {
 	opacity: 1;
 	transform: none;
-}
-
-/* 面板格子悬停：只在有鼠标的设备上做，触屏不触发"粘住"的悬停态。 */
-@media (hover: hover) and (pointer: fine) {
-	.panel > li:not(.is-feature):hover {
-		background: var(--surface);
-	}
-}
-/* 显现动画期间同时保留背景色过渡，且背景色不受错峰延迟影响。 */
-.js .panel > li.reveal {
-	transition:
-		opacity 0.38s var(--ease) var(--reveal-delay, 0ms),
-		transform 0.38s var(--ease) var(--reveal-delay, 0ms),
-		background-color var(--dur) var(--ease);
+	animation: reveal-in 0.45s var(--ease) var(--reveal-delay, 0ms) backwards;
 }
 
 /* FAQ 展开 / 收起的高度过渡。不支持的浏览器直接开合，不影响功能。 */

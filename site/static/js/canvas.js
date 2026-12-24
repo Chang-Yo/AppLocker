@@ -1,6 +1,6 @@
 // 背景 Canvas 动画：
 //   data-canvas="dial"  —— hero 里围着手机模型的倒计时表盘（蓝色倒计时弧 + 黄色扫针 + 公转小点）
-//   data-canvas="pulse" —— 结尾按钮向外扩散的蓝黄波纹
+//   data-canvas="pulse" —— 结尾黄色面板上从按钮向外扩散的蓝白波纹
 // 只用 Canvas 2D，无外部依赖。减少动态效果时只画一帧静态画面；
 // 画布离开视口或页面不可见时跳过绘制；深浅主题切换时用新的 CSS 变量颜色重画。
 (() => {
@@ -136,18 +136,19 @@
 		const { ctx, w, h, R } = rec;
 		ctx.clearRect(0, 0, w, h);
 		if (!R) return;
-		const p = palette;
 		const cx = rec.center.x;
 		const cy = rec.center.y;
+		// 结尾是固定的黄色面板，波纹用品牌蓝 + 白色，在深浅主题下都清楚
+		const rings = ["#1967d2", "rgba(255, 255, 255, 0.92)"];
 
-		// 三圈错峰向外扩散的蓝黄波纹
+		// 三圈错峰向外扩散的蓝白波纹
 		const cycle = 5600;
 		for (let i = 0; i < 3; i++) {
 			const ph = (((rec.t + (i * cycle) / 3) % cycle) + cycle) % cycle / cycle;
 			const r = R * (0.22 + 0.78 * ph);
 			ctx.globalAlpha = (1 - ph) * 0.42;
 			ctx.lineWidth = 1.5;
-			ctx.strokeStyle = i % 2 ? p.accent2 : p.accent;
+			ctx.strokeStyle = rings[i % 2];
 			ctx.beginPath();
 			ctx.arc(cx, cy, r, 0, Math.PI * 2);
 			ctx.stroke();
@@ -157,8 +158,8 @@
 		// 呼吸的中心柔光
 		const breathe = 0.6 + 0.15 * Math.sin(rec.t / 1500);
 		const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.7);
-		glow.addColorStop(0, rgba(p.glow, 0.75 * breathe));
-		glow.addColorStop(1, rgba(p.glow, 0));
+		glow.addColorStop(0, `rgba(255, 255, 255, ${(0.45 * breathe).toFixed(3)})`);
+		glow.addColorStop(1, "rgba(255, 255, 255, 0)");
 		ctx.fillStyle = glow;
 		ctx.beginPath();
 		ctx.arc(cx, cy, R * 0.7, 0, Math.PI * 2);

@@ -19,6 +19,7 @@
 	--sp-2: 1rem;
 	--sp-3: 1.5rem;
 	--sp-4: 2rem;
+	--sp-5: 2.5rem;
 	--sp-6: 3rem;
 	--sp-8: 4rem;
 	--sp-12: 6rem;
@@ -27,6 +28,7 @@
 	--r-sm: 8px;
 	--r-md: 16px;
 	--r-lg: 28px;
+	--r-xl: 32px;
 	--r-pill: 999px;
 
 	--header-h: 4rem;
@@ -64,6 +66,16 @@
 	--glow: #e8f0fe;
 	--shadow: 0 1px 2px rgb(60 64 67 / 0.15), 0 2px 6px 2px rgb(60 64 67 / 0.1);
 	--shadow-lift: 0 2px 4px rgb(60 64 67 / 0.14), 0 8px 20px 2px rgb(60 64 67 / 0.12);
+	--shadow-bold: 0 22px 48px -16px rgb(25 103 210 / 0.35), 0 8px 20px -8px rgb(0 0 0 / 0.16);
+
+	/* 大色块卡片的固定品牌色：不随深浅主题变化，保证蓝黄配色稳定 */
+	--block-blue: #1967d2;
+	--block-blue-deep: #1557b0;
+	--block-yellow: #fbbc04;
+	--block-ink: #17181b;
+	--on-block-blue: #ffffff;
+	--on-block-yellow: #202124;
+	--on-block-ink: #ffffff;
 }
 
 /* 深色配色：默认跟随系统；页脚手动的主题开关用 data-theme 覆盖。 */
@@ -92,6 +104,7 @@
 		--glow: #263248;
 		--shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 2px 6px 2px rgb(0 0 0 / 0.3);
 		--shadow-lift: 0 2px 4px rgb(0 0 0 / 0.5), 0 8px 20px 2px rgb(0 0 0 / 0.38);
+		--shadow-bold: 0 22px 48px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.45);
 	}
 }
 :root[data-theme="dark"] {
@@ -118,6 +131,7 @@
 	--glow: #263248;
 	--shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 2px 6px 2px rgb(0 0 0 / 0.3);
 	--shadow-lift: 0 2px 4px rgb(0 0 0 / 0.5), 0 8px 20px 2px rgb(0 0 0 / 0.38);
+	--shadow-bold: 0 22px 48px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.45);
 }
 :root[data-theme="light"] {
 	color-scheme: light;
@@ -168,7 +182,11 @@ h3 {
 	text-wrap: balance;
 }
 .section-lead,
-.panel > li p,
+.mode-text,
+.bento-cell p,
+.tier p,
+.step p,
+.privacy-text,
 .faq details p,
 .doc p,
 .doc li,
@@ -242,6 +260,22 @@ pre {
 }
 .btn-outline:hover {
 	background: var(--surface);
+}
+.btn-yellow {
+	background: var(--block-yellow);
+	color: var(--on-block-yellow);
+}
+.btn-yellow:hover {
+	background: #f9ab00;
+	box-shadow: var(--shadow);
+}
+.btn-arrow {
+	display: inline-block;
+	margin-inline-start: 0.25rem;
+	transition: transform var(--dur) var(--ease);
+}
+.btn:hover .btn-arrow {
+	transform: translateX(3px);
 }
 .btn-text {
 	color: var(--link);

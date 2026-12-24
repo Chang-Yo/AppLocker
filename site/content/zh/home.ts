@@ -30,7 +30,7 @@ export default {
 			{ icon: "grid", title: "所有应用都能锁", text: "包括系统应用。支持按名称或包名搜索。" },
 			{ icon: "power", title: "重启后继续生效", text: "守护服务随开机恢复，划掉任务也不会停。" },
 			{ icon: "refresh", title: "重装后继续生效", text: "锁定按包名保存，被锁应用卸载重装后依然被锁。" },
-			{ icon: "unlock", title: "随时可以解除", text: "在 AppLocker 里解除锁定，或者等时间结束。" },
+			{ icon: "lock", title: "锁定后不能解除", text: "锁定一经确认就不能解除或修改，只能等它到期，或卸载 AppLocker。" },
 			{ icon: "split", title: "分屏也能锁", text: "多任务、分屏、画中画里的被锁应用同样会被盖住。" },
 			{ icon: "device", title: "数据留在本机", text: "锁定规则只保存在你的手机上，不上传。" },
 		],
@@ -83,7 +83,7 @@ export default {
 			},
 			{
 				q: "锁定期间可以解除吗？",
-				a: "可以。在 AppLocker 里解除锁定即可。AppLocker 本身不会被锁。",
+				a: "不能。锁定一经确认就不能解除或修改：倒计时和时间段锁定只能等它到期，“每天重复”的锁定不会到期；想提前解除，只能卸载 AppLocker。AppLocker 本身不会被锁。",
 			},
 			{
 				q: "手机重启后锁定还有效吗？",

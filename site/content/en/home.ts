@@ -30,7 +30,7 @@ export default {
 			{ icon: "grid", title: "Lock any app", text: "System apps included. Search by name or package." },
 			{ icon: "power", title: "Survives a restart", text: "The guard service resumes at boot and keeps running after you swipe it away." },
 			{ icon: "refresh", title: "Survives a reinstall", text: "Locks are saved by package name, so a reinstalled app is still locked." },
-			{ icon: "unlock", title: "Unlock any time", text: "Unlock from inside AppLocker, or wait for the time to end." },
+			{ icon: "lock", title: "No unlock after locking", text: "Once confirmed, a lock can’t be removed or changed. Wait for it to expire, or uninstall AppLocker." },
 			{ icon: "split", title: "Works in split screen", text: "Locked apps are covered in recents, split screen, and picture-in-picture." },
 			{ icon: "device", title: "Your data stays on your phone", text: "Lock rules are stored on the device and never uploaded." },
 		],
@@ -83,7 +83,7 @@ export default {
 			},
 			{
 				q: "Can I unlock during a lock?",
-				a: "Yes. Unlock from inside AppLocker. AppLocker itself is never locked.",
+				a: "No. Once confirmed, a lock can’t be removed or changed: a countdown or time range ends on its own, and a daily lock never expires. To end a lock early, the only way is to uninstall AppLocker. AppLocker itself is never locked.",
 			},
 			{
 				q: "Does the lock survive a restart?",
