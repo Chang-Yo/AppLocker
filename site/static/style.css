@@ -31,7 +31,7 @@
 
 	--header-h: 4rem;
 	--maxw: 70rem;
-	--narrow: 46rem;
+	--narrow: 42rem;
 	--ease: cubic-bezier(0.2, 0, 0, 1);
 	--dur: 0.18s;
 
@@ -58,8 +58,10 @@
 	--phone-screen: #f8f9fa;
 }
 
+/* 深色配色：默认跟随系统；页脚手动的主题开关用 data-theme 覆盖。 */
 @media (prefers-color-scheme: dark) {
-	:root {
+	:root:not([data-theme="light"]) {
+		color-scheme: dark;
 		--bg: #202124;
 		--surface: #292a2d;
 		--surface-2: #35363a;
@@ -76,6 +78,27 @@
 		--phone-frame: #3c4043;
 		--phone-screen: #202124;
 	}
+}
+:root[data-theme="dark"] {
+	color-scheme: dark;
+	--bg: #202124;
+	--surface: #292a2d;
+	--surface-2: #35363a;
+	--line: #3c4043;
+	--text: #e8eaed;
+	--text-2: #9aa0a6;
+	--accent: #8ab4f8;
+	--accent-hover: #aecbfa;
+	--on-accent: #202124;
+	--link: #8ab4f8;
+	--glow: #263248;
+	--shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 2px 6px 2px rgb(0 0 0 / 0.3);
+	--shadow-lift: 0 2px 4px rgb(0 0 0 / 0.5), 0 8px 20px 2px rgb(0 0 0 / 0.38);
+	--phone-frame: #3c4043;
+	--phone-screen: #202124;
+}
+:root[data-theme="light"] {
+	color-scheme: light;
 }
 
 /* 基础 */
@@ -116,6 +139,20 @@ h2,
 h3 {
 	font-weight: 500;
 	line-height: 1.25;
+	text-wrap: balance;
+}
+/* 首屏副标题按行均衡断行；其余正文尽量不在最后一行留孤字（不支持的浏览器忽略）。 */
+.lead {
+	text-wrap: balance;
+}
+.section-lead,
+.card p,
+.steps p,
+.faq details p,
+.doc p,
+.doc li,
+.phone-sub {
+	text-wrap: pretty;
 }
 a {
 	color: var(--link);
@@ -643,7 +680,7 @@ tbody th {
 	background: none;
 	font-size: inherit;
 	white-space: pre-wrap;
-	word-break: break-all;
+	overflow-wrap: anywhere;
 }
 .copy {
 	position: absolute;
@@ -695,6 +732,61 @@ tbody th {
 }
 .footer-links a:hover {
 	color: var(--text);
+}
+.footer-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--sp-2) var(--sp-4);
+}
+/* 主题开关：胶囊轨道 + 圆点，aria-checked 表示当前是否深色。 */
+.theme-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-1);
+	min-height: 2.25rem;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text-2);
+	font: inherit;
+	font-size: var(--fs-14);
+	cursor: pointer;
+	transition: color var(--dur) var(--ease);
+}
+.theme-toggle:hover {
+	color: var(--text);
+}
+.theme-toggle-track {
+	position: relative;
+	width: 2.25rem;
+	height: 1.25rem;
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: var(--surface-2);
+	transition:
+		background-color var(--dur) var(--ease),
+		border-color var(--dur) var(--ease);
+}
+.theme-toggle-thumb {
+	position: absolute;
+	top: 2px;
+	inset-inline-start: 2px;
+	width: 0.875rem;
+	height: 0.875rem;
+	border-radius: 50%;
+	background: var(--text-2);
+	transition:
+		transform var(--dur) var(--ease),
+		background-color var(--dur) var(--ease);
+}
+.theme-toggle[aria-checked="true"] .theme-toggle-track {
+	border-color: var(--accent);
+	background: var(--accent);
+}
+.theme-toggle[aria-checked="true"] .theme-toggle-thumb {
+	transform: translateX(1rem);
+	background: var(--on-accent);
 }
 
 /* 动效
@@ -861,7 +953,8 @@ tbody th {
 /* 触屏：可点区域至少 44px */
 @media (pointer: coarse) {
 	.lang-switch,
-	.btn-small {
+	.btn-small,
+	.theme-toggle {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;

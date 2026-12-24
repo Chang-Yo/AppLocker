@@ -5,8 +5,8 @@ Cloudflare Worker 托管的官网、APK 下载和应用内更新的版本信息�
 ## 目录
 
 - `content/` —— 中英文文案（`zh.mjs` / `en.mjs`），页面文字都改这里
-- `static/` —— 样式、脚本、图标（`style.css`、`main.js`、`lang.js`）
-- `scripts/build.mjs` —— 把文案套进页面模板生成 `public/`；dev / deploy 前自动运行
+- `static/` —— 样式、脚本、图标（`style.css`、`main.js`、`lang.js`、`theme.js`）
+- `scripts/build.ts` —— 把文案套进页面模板生成 `public/`；dev / deploy 前自动运行
 - `scripts/dev.ps1` —— 本地开发服务器的启停脚本（需要 PowerShell 7 / `pwsh`）
 - `scripts/mock-github.test.mjs` —— 本地模拟 GitHub API，测试 `/api/sync` 用
 - `src/worker.ts` —— Worker：`/download/*` 从 R2 读文件，`/api/sync` 把 GitHub Release 同步到 R2
@@ -34,9 +34,9 @@ pwsh -File site/scripts/dev.ps1 stop     # 停止
 
 ```powershell
 cd site
-npm run typecheck    # tsc --noEmit，检查 src/worker.ts
+npm run typecheck    # tsc --noEmit，检查 src/worker.ts 和 scripts/、content/ 的 TS
 npm run check        # wrangler 构建 + 打包预演，不部署
-node scripts/build.mjs   # 只生成 public/
+node scripts/build.ts    # 只生成 public/
 ```
 
 本地测试同步接口（`/api/sync`）：

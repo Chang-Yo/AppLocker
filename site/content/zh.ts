@@ -1,4 +1,4 @@
-// 中文内容。结构和 en.mjs 一一对应；正文里可以直接写 HTML。
+// 中文内容。结构和 en.ts 一一对应；正文里可以直接写 HTML。
 export default {
 	code: "zh",
 	htmlLang: "zh-CN",
@@ -24,8 +24,8 @@ export default {
 		description:
 			"为任意应用设置倒计时、时间段或每天重复的锁定。锁定期间应用无法打开，重启手机后依然有效。需要 Android 15 或更高版本。",
 		hero: {
-			h1: "给应用设一段锁定时间",
-			sub: "选一个应用，设好时长。时间没到，它就打不开。",
+			h1: "AppLocker",
+			sub: "给应用设一段锁定时间。选一个应用，设好时长，时间没到，它就打不开。",
 			cta: "下载 APK",
 			more: "了解防护方式",
 			mock: {
@@ -205,6 +205,7 @@ export default {
 
 	footer: {
 		copyright: "© 2026 ChangYo",
+		theme: "深色模式",
 		links: [
 			{ label: "深度模式", path: "deep-mode/" },
 			{ label: "隐私说明", path: "privacy/" },

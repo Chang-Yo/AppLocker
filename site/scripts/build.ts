@@ -5,23 +5,36 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import en from "../content/en.mjs";
-import zh from "../content/zh.mjs";
+import en from "../content/en.ts";
+import zh from "../content/zh.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "public");
 const ORIGIN = "https://applocker.changyo.me";
-const LANGS = [zh, en];
+
+type Lang = typeof zh;
+type Assets = { css: string; js: string; langJs: string; themeJs: string };
+type Doc = {
+	path: string;
+	title: string;
+	description: string;
+	h1: string;
+	lead?: string;
+	updated?: string;
+	blocks: { h2: string; html: string }[];
+};
+
+const LANGS: Lang[] = [zh, en];
 
 // ---------------------------------------------------------------------------
 // 小工具
 
-const esc = (s) =>
+const esc = (s: string): string =>
 	String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const fill = (html, lang) => html.replaceAll("%PREFIX%", lang.prefix);
-const pagePath = (lang, path = "") => `${lang.prefix}/${path}`;
-const pageUrl = (lang, path = "") => ORIGIN + pagePath(lang, path);
-const other = (lang) => (lang === zh ? en : zh);
+const fill = (html: string, lang: Lang): string => html.replaceAll("%PREFIX%", lang.prefix);
+const pagePath = (lang: Lang, path = ""): string => `${lang.prefix}/${path}`;
+const pageUrl = (lang: Lang, path = ""): string => ORIGIN + pagePath(lang, path);
+const other = (lang: Lang): Lang => (lang === zh ? en : zh);
 
 const ICONS = {
 	timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>',
@@ -33,11 +46,11 @@ const ICONS = {
 	unlock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/>',
 	split: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M12 4.5v15M3.5 12h8.5"/>',
 	device: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
-	download:
-		'<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/>',
-};
-const icon = (name) =>
-	`<svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+	download: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/>',
+} as const;
+type IconName = keyof typeof ICONS;
+const icon = (name: string): string =>
+	`<svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name as IconName]}</svg>`;
 
 // 标志：来自 branding/applocker-mark.svg。
 const MARK = `<svg class="mark" viewBox="22 19 64 70" width="32" height="35" aria-hidden="true"><path d="M40 51V43A14 14 0 0 1 68 43V51H60.25V43A6.25 6.25 0 0 0 47.75 43V51Z" fill="#1967D2"/><path d="M32 51V71A8 8 0 0 0 40 79H68A8 8 0 0 0 76 71V51A8 8 0 0 0 68 43H40A8 8 0 0 0 32 51Z" fill="#4285F4"/><path d="M46.8 51L61.2 51Q63 51 61.993 52.492L56.865 60.088Q56.25 61 56.865 61.912L61.993 69.508Q63 71 61.2 71L46.8 71Q45 71 46.007 69.508L51.135 61.912Q51.75 61 51.135 60.088L46.007 52.492Q45 51 46.8 51Z" fill="#FBBC04"/></svg>`;
@@ -45,7 +58,21 @@ const MARK = `<svg class="mark" viewBox="22 19 64 70" width="32" height="35" ari
 // ---------------------------------------------------------------------------
 // 页面骨架
 
-function layout({ lang, key, path, title, description, body, jsonLd, assets, noindex = false, alternates = true }) {
+type LayoutOptions = {
+	lang: Lang;
+	key: string;
+	path: string;
+	title: string;
+	description: string;
+	body: string;
+	jsonLd?: Record<string, unknown>;
+	assets: Assets;
+	noindex?: boolean;
+	alternates?: boolean;
+};
+
+function layout(opts: LayoutOptions): string {
+	const { lang, key, path, title, description, body, jsonLd, assets, noindex = false, alternates = true } = opts;
 	const alt = other(lang);
 	const url = pageUrl(lang, path);
 	const links = alternates
@@ -84,12 +111,13 @@ ${links}
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(description)}">
 <meta name="twitter:image" content="${ORIGIN}/og.png">
+<script src="${assets.themeJs}"></script>
 <link rel="stylesheet" href="${assets.css}">
 ${autoLang}
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ""}
 </head>
 <body>
-${header(lang, key, path)}
+${header(lang, path)}
 <main id="main">
 ${body}
 </main>
@@ -100,7 +128,7 @@ ${footer(lang)}
 `;
 }
 
-function header(lang, key, path) {
+function header(lang: Lang, path: string): string {
 	const home = pagePath(lang);
 	const alt = other(lang);
 	const t = lang.nav;
@@ -120,9 +148,9 @@ function header(lang, key, path) {
 </header>`;
 }
 
-function footer(lang) {
+function footer(lang: Lang): string {
 	const f = lang.footer;
-	const links = f.links
+	const links = (f.links as { label: string; path?: string; href?: string }[])
 		.map((l) => {
 			const href = l.path ? pagePath(lang, l.path) : l.href;
 			const ext = l.href ? ' rel="noopener" target="_blank"' : "";
@@ -132,9 +160,12 @@ function footer(lang) {
 	return `<footer class="site-footer">
 <div class="container footer-inner">
 <p>${f.copyright}</p>
+<div class="footer-actions">
 <nav class="footer-links">
 ${links}
 </nav>
+<button class="theme-toggle" type="button" role="switch" aria-checked="false" data-theme-toggle><span class="theme-toggle-track" aria-hidden="true"><span class="theme-toggle-thumb"></span></span><span>${f.theme}</span></button>
+</div>
 </div>
 </footer>`;
 }
@@ -142,12 +173,11 @@ ${links}
 // ---------------------------------------------------------------------------
 // 首页
 
-function homePage(lang, assets) {
+function homePage(lang: Lang, assets: Assets): string {
 	const h = lang.home;
-	const t = lang.nav;
 	const mock = h.hero.mock;
 
-	const cards = (items, withExample) =>
+	const cards = (items: { icon: string; title: string; text: string; eg?: string }[], withExample: boolean): string =>
 		items
 			.map(
 				(c) => `<li class="card">
@@ -185,7 +215,7 @@ ${tbl.rows.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row">${c}</t
 		.map((f) => `<details><summary>${f.q}</summary><p>${fill(f.a, lang)}</p></details>`)
 		.join("\n");
 
-	const dl = (cls = "") =>
+	const dl = (cls = ""): string =>
 		`<a class="btn btn-primary ${cls}" href="/download/applocker-latest.apk" data-download>${icon("download")}<span>${h.hero.cta}</span></a>`;
 	const meta = `<p class="meta" data-release data-template="${esc(lang.downloadTemplate)}">${lang.downloadFallback}</p>`;
 
@@ -299,8 +329,8 @@ ${meta}
 // ---------------------------------------------------------------------------
 // 文档页（深度模式、隐私）
 
-function docPage(lang, key, assets) {
-	const d = lang.docs[key];
+function docPage(lang: Lang, key: "deep" | "privacy", assets: Assets): string {
+	const d: Doc = lang.docs[key];
 	const blocks = d.blocks.map((b) => `<section><h2>${b.h2}</h2>\n${fill(b.html, lang)}</section>`).join("\n");
 	const body = `<article class="doc">
 <div class="container narrow">
@@ -322,7 +352,7 @@ ${blocks}
 	return layout({ lang, key, path: d.path, title: d.title, description: d.description, body, jsonLd, assets });
 }
 
-function notFoundPage(assets) {
+function notFoundPage(assets: Assets): string {
 	const body = `<section class="doc not-found">
 <div class="container narrow">
 <h1>${zh.notFound.h1}</h1>
@@ -350,40 +380,40 @@ function notFoundPage(assets) {
 // ---------------------------------------------------------------------------
 // 构建
 
-const hash = (buf) => createHash("sha256").update(buf).digest("hex").slice(0, 10);
+const hash = (buf: Uint8Array): string => createHash("sha256").update(buf).digest("hex").slice(0, 10);
 
-async function write(file, content) {
+async function write(file: string, content: string | Uint8Array): Promise<void> {
 	const target = join(out, file);
 	await mkdir(dirname(target), { recursive: true });
 	await writeFile(target, content);
 }
 
-async function main() {
+async function main(): Promise<void> {
 	await rm(out, { recursive: true, force: true });
 	await mkdir(out, { recursive: true });
 
-	const [css, js, langJs] = await Promise.all(
-		["style.css", "main.js", "lang.js"].map((f) => readFile(join(root, "static", f))),
+	const [css, js, langJs, themeJs] = await Promise.all(
+		["style.css", "main.js", "lang.js", "theme.js"].map((f) => readFile(join(root, "static", f))),
 	);
-	const assets = {
+	const assets: Assets = {
 		css: `/assets/style.${hash(css)}.css`,
 		js: `/assets/main.${hash(js)}.js`,
 		langJs: `/assets/lang.${hash(langJs)}.js`,
+		themeJs: `/assets/theme.${hash(themeJs)}.js`,
 	};
 	await write(assets.css.slice(1), css);
 	await write(assets.js.slice(1), js);
 	await write(assets.langJs.slice(1), langJs);
+	await write(assets.themeJs.slice(1), themeJs);
 
 	for (const f of ["favicon.svg", "icon-192.png", "apple-touch-icon.png", "og.png"]) {
 		await cp(join(root, "static", f), join(out, f));
 	}
 
-	const pages = [];
 	for (const lang of LANGS) {
 		await write(join(lang.prefix.slice(1), "index.html"), homePage(lang, assets));
-		pages.push("");
-		for (const key of ["deep", "privacy"]) {
-			const d = lang.docs[key];
+		for (const key of ["deep", "privacy"] as const) {
+			const d: Doc = lang.docs[key];
 			await write(join(lang.prefix.slice(1), d.path, "index.html"), docPage(lang, key, assets));
 		}
 	}

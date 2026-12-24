@@ -10,6 +10,26 @@
 		});
 	}
 
+	// 页脚的主题开关：手动切换浅色 / 深色，选择存在本地（首屏由 theme.js 提前套上）。
+	const themeToggle = document.querySelector("[data-theme-toggle]");
+	if (themeToggle) {
+		const root = document.documentElement;
+		const isDark = () =>
+			root.dataset.theme === "dark" ||
+			(!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+		const sync = () => themeToggle.setAttribute("aria-checked", String(isDark()));
+		sync();
+		themeToggle.addEventListener("click", () => {
+			const next = isDark() ? "light" : "dark";
+			root.dataset.theme = next;
+			try {
+				localStorage.setItem("applocker-theme", next);
+			} catch {}
+			sync();
+		});
+		matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", sync);
+	}
+
 	// 页面滚动后，顶栏加一层阴影（样式见 style.css 的 .site-header.scrolled）。
 	const header = document.querySelector(".site-header");
 	if (header) {

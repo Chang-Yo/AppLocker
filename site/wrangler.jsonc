@@ -6,7 +6,7 @@
   "account_id": "70c8b3c50602125b730046fc0a60b0a6",
 
   // deploy / dev 之前先生成 public/ 里的静态页面。
-  "build": { "command": "node scripts/build.mjs" },
+  "build": { "command": "node scripts/build.ts" },
 
   // 官网和下载共用 applocker.changyo.me。这个域名同时绑定在 R2 bucket 上，
   // Worker 路由会先接住请求，/download/* 由 Worker 从 R2 读取。
