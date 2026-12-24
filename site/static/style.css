@@ -1,0 +1,893 @@
+/* AppLocker 官网样式。
+   设计系统：字号、间距、圆角、颜色都在 :root 里定义，下面只引用变量。 */
+
+:root {
+	color-scheme: light dark;
+
+	/* 字号 */
+	--fs-12: 0.75rem;
+	--fs-14: 0.875rem;
+	--fs-16: 1rem;
+	--fs-20: 1.25rem;
+	--fs-24: 1.5rem;
+	--fs-32: 2rem;
+	--fs-48: 3rem;
+
+	/* 间距，8px 网格 */
+	--sp-0: 0.25rem;
+	--sp-1: 0.5rem;
+	--sp-2: 1rem;
+	--sp-3: 1.5rem;
+	--sp-4: 2rem;
+	--sp-6: 3rem;
+	--sp-8: 4rem;
+	--sp-12: 6rem;
+
+	/* 圆角 */
+	--r-sm: 8px;
+	--r-md: 16px;
+	--r-lg: 28px;
+	--r-pill: 999px;
+
+	--header-h: 4rem;
+	--maxw: 70rem;
+	--narrow: 46rem;
+	--ease: cubic-bezier(0.2, 0, 0, 1);
+	--dur: 0.18s;
+
+	--font:
+		"Google Sans Text", "Google Sans", "Product Sans", Roboto, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+		"Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+	--mono: "Google Sans Mono", "Roboto Mono", ui-monospace, "SF Mono", Consolas, monospace;
+
+	/* 浅色 */
+	--bg: #ffffff;
+	--surface: #f8f9fa;
+	--surface-2: #f1f3f4;
+	--line: #dadce0;
+	--text: #202124;
+	--text-2: #5f6368;
+	--accent: #1a73e8;
+	--accent-hover: #1765cc;
+	--on-accent: #ffffff;
+	--link: #1a73e8;
+	--glow: #e8f0fe;
+	--shadow: 0 1px 2px rgb(60 64 67 / 0.15), 0 2px 6px 2px rgb(60 64 67 / 0.1);
+	--shadow-lift: 0 2px 4px rgb(60 64 67 / 0.14), 0 8px 20px 2px rgb(60 64 67 / 0.12);
+	--phone-frame: #202124;
+	--phone-screen: #f8f9fa;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #202124;
+		--surface: #292a2d;
+		--surface-2: #35363a;
+		--line: #3c4043;
+		--text: #e8eaed;
+		--text-2: #9aa0a6;
+		--accent: #8ab4f8;
+		--accent-hover: #aecbfa;
+		--on-accent: #202124;
+		--link: #8ab4f8;
+		--glow: #263248;
+		--shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 2px 6px 2px rgb(0 0 0 / 0.3);
+		--shadow-lift: 0 2px 4px rgb(0 0 0 / 0.5), 0 8px 20px 2px rgb(0 0 0 / 0.38);
+		--phone-frame: #3c4043;
+		--phone-screen: #202124;
+	}
+}
+
+/* 基础 */
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+html {
+	scroll-behavior: smooth;
+	scroll-padding-top: calc(var(--header-h) + var(--sp-2));
+	-webkit-text-size-adjust: 100%;
+}
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font-family: var(--font);
+	font-size: var(--fs-16);
+	line-height: 1.7;
+	-webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+	margin: 0;
+}
+ul,
+ol {
+	padding: 0;
+	list-style: none;
+}
+h1,
+h2,
+h3 {
+	font-weight: 500;
+	line-height: 1.25;
+}
+a {
+	color: var(--link);
+	text-decoration: none;
+}
+a:hover {
+	text-decoration: underline;
+}
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+	border-radius: var(--r-sm);
+}
+code,
+pre {
+	font-family: var(--mono);
+}
+.container {
+	width: 100%;
+	max-width: var(--maxw);
+	margin-inline: auto;
+	padding-inline: var(--sp-3);
+}
+.narrow {
+	max-width: var(--narrow);
+}
+
+/* 按钮 */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--sp-1);
+	min-height: 3rem;
+	padding: 0 var(--sp-3);
+	border: 1px solid transparent;
+	border-radius: var(--r-pill);
+	font: inherit;
+	font-size: var(--fs-16);
+	font-weight: 500;
+	line-height: 1;
+	cursor: pointer;
+	white-space: nowrap;
+	transition:
+		background-color var(--dur) var(--ease),
+		box-shadow var(--dur) var(--ease),
+		transform 0.1s var(--ease);
+}
+.btn:hover {
+	text-decoration: none;
+}
+.btn:active {
+	transform: scale(0.97);
+}
+.btn-primary {
+	background: var(--accent);
+	color: var(--on-accent);
+}
+.btn-primary:hover {
+	background: var(--accent-hover);
+	box-shadow: var(--shadow);
+}
+.btn-outline {
+	border-color: var(--line);
+	color: var(--link);
+}
+.btn-outline:hover {
+	background: var(--surface);
+}
+.btn-text {
+	color: var(--link);
+}
+.btn-text:hover {
+	background: var(--surface-2);
+}
+.btn-small {
+	min-height: 2.5rem;
+	padding: 0 var(--sp-2);
+	font-size: var(--fs-14);
+}
+.btn-large {
+	min-height: 3.5rem;
+	padding: 0 var(--sp-4);
+	font-size: var(--fs-20);
+}
+.btn .icon {
+	width: 1.25rem;
+	height: 1.25rem;
+}
+.btn-small .icon {
+	display: none;
+}
+
+/* 顶栏 */
+.site-header {
+	position: sticky;
+	top: 0;
+	z-index: 10;
+	background: var(--bg);
+	background: color-mix(in srgb, var(--bg) 88%, transparent);
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+	border-bottom: 1px solid var(--line);
+	transition: box-shadow 0.25s var(--ease);
+}
+/* main.js 在页面滚动后加上这个类，用阴影表示"内容在顶栏下面滚过"。 */
+.site-header.scrolled {
+	box-shadow: var(--shadow);
+}
+.header-inner {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-3);
+	height: var(--header-h);
+}
+.brand {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sp-1);
+	color: var(--text);
+	font-size: var(--fs-20);
+	font-weight: 500;
+}
+.brand:hover {
+	text-decoration: none;
+}
+.brand .mark {
+	width: 1.75rem;
+	height: auto;
+}
+.nav {
+	display: flex;
+	gap: var(--sp-0);
+	margin-inline-start: var(--sp-2);
+}
+.nav a {
+	padding: var(--sp-1) var(--sp-2);
+	border-radius: var(--r-pill);
+	color: var(--text-2);
+	font-size: var(--fs-14);
+	font-weight: 500;
+	transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.nav a:hover {
+	background: var(--surface-2);
+	color: var(--text);
+	text-decoration: none;
+}
+.header-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-1);
+	margin-inline-start: auto;
+}
+.lang-switch {
+	padding: var(--sp-1) var(--sp-2);
+	border-radius: var(--r-pill);
+	color: var(--text-2);
+	font-size: var(--fs-14);
+	font-weight: 500;
+}
+.lang-switch:hover {
+	background: var(--surface-2);
+	color: var(--text);
+	text-decoration: none;
+}
+
+/* 首屏 */
+.hero {
+	padding-block: var(--sp-12) var(--sp-8);
+	background: radial-gradient(60rem 28rem at 78% 0%, var(--glow), transparent 70%);
+}
+.hero-grid {
+	display: grid;
+	grid-template-columns: 1.1fr 0.9fr;
+	align-items: center;
+	gap: var(--sp-6);
+}
+.hero h1 {
+	font-size: var(--fs-48);
+	line-height: 1.15;
+	letter-spacing: -0.01em;
+}
+.lead {
+	margin-top: var(--sp-3);
+	color: var(--text-2);
+	font-size: var(--fs-20);
+	line-height: 1.6;
+}
+.hero-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--sp-1);
+	margin-top: var(--sp-4);
+}
+.meta {
+	margin-top: var(--sp-2);
+	color: var(--text-2);
+	font-size: var(--fs-14);
+}
+
+/* 手机示意 */
+.phone {
+	justify-self: center;
+	width: 17.5rem;
+	aspect-ratio: 9 / 18.5;
+	padding: var(--sp-1);
+	border-radius: 2.75rem;
+	background: var(--phone-frame);
+	box-shadow: var(--shadow);
+}
+.phone-screen {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+	padding: var(--sp-3);
+	border-radius: 2.25rem;
+	background: var(--phone-screen);
+	text-align: center;
+}
+.phone-mark {
+	width: 4rem;
+	height: auto;
+}
+.phone-label {
+	margin-top: var(--sp-3);
+	font-size: var(--fs-20);
+	font-weight: 500;
+}
+.phone-time {
+	margin-top: var(--sp-1);
+	font-size: var(--fs-32);
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.2;
+}
+.phone-sub {
+	margin-top: var(--sp-0);
+	color: var(--text-2);
+	font-size: var(--fs-14);
+}
+.phone-btn {
+	margin-top: var(--sp-4);
+	padding: var(--sp-1) var(--sp-3);
+	border-radius: var(--r-pill);
+	background: var(--accent);
+	color: var(--on-accent);
+	font-size: var(--fs-14);
+	font-weight: 500;
+}
+
+/* 区块 */
+.section {
+	padding-block: var(--sp-12);
+}
+.section-alt {
+	background: var(--surface);
+}
+.section h2,
+.final h2 {
+	font-size: var(--fs-32);
+	letter-spacing: -0.005em;
+}
+.section-lead {
+	max-width: 40rem;
+	margin-top: var(--sp-2);
+	color: var(--text-2);
+	font-size: var(--fs-20);
+	line-height: 1.6;
+}
+.section-link {
+	margin-top: var(--sp-3);
+	font-weight: 500;
+}
+
+/* 卡片 */
+.cards {
+	display: grid;
+	gap: var(--sp-2);
+	margin-top: var(--sp-4);
+}
+.cards-3 {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.card {
+	padding: var(--sp-3);
+	border: 1px solid var(--line);
+	border-radius: var(--r-lg);
+	background: var(--bg);
+}
+.section-alt .card {
+	border-color: transparent;
+	box-shadow: var(--shadow);
+}
+.card h3 {
+	margin-top: var(--sp-2);
+	font-size: var(--fs-20);
+}
+.card p {
+	margin-top: var(--sp-1);
+	color: var(--text-2);
+}
+.card .card-eg {
+	margin-top: var(--sp-2);
+	color: var(--text);
+	font-size: var(--fs-14);
+	font-weight: 500;
+}
+.icon-wrap {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 3rem;
+	height: 3rem;
+	border-radius: var(--r-md);
+	background: var(--surface-2);
+	color: var(--accent);
+	transition: background-color var(--dur) var(--ease);
+}
+.section-alt .icon-wrap {
+	background: var(--surface);
+}
+.tier {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+}
+.tier h3 {
+	margin-top: var(--sp-1);
+}
+.tag {
+	padding: var(--sp-0) var(--sp-1);
+	border-radius: var(--r-pill);
+	background: var(--surface-2);
+	color: var(--text-2);
+	font-size: var(--fs-12);
+	font-weight: 500;
+}
+
+/* 表格 */
+.table-wrap {
+	margin-top: var(--sp-4);
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	border: 1px solid var(--line);
+	border-radius: var(--r-md);
+}
+table {
+	width: 100%;
+	min-width: 36rem;
+	border-collapse: collapse;
+	font-size: var(--fs-14);
+}
+th,
+td {
+	padding: var(--sp-2) var(--sp-3);
+	border-bottom: 1px solid var(--line);
+	text-align: start;
+}
+tbody tr:last-child > * {
+	border-bottom: 0;
+}
+thead th {
+	background: var(--surface);
+	font-weight: 500;
+}
+tbody th {
+	color: var(--text-2);
+	font-weight: 400;
+}
+
+/* 隐私条 */
+.band {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-4);
+}
+
+/* 步骤 */
+.steps {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: var(--sp-3);
+	margin-top: var(--sp-4);
+	counter-reset: step;
+}
+.steps li {
+	counter-increment: step;
+}
+.steps li::before {
+	content: counter(step);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: var(--r-pill);
+	background: var(--accent);
+	color: var(--on-accent);
+	font-weight: 500;
+}
+.steps h3 {
+	margin-top: var(--sp-2);
+	font-size: var(--fs-20);
+}
+.steps p {
+	margin-top: var(--sp-1);
+	color: var(--text-2);
+}
+.req {
+	margin-top: var(--sp-4);
+	color: var(--text-2);
+}
+
+/* 常见问题 */
+.faq {
+	margin-top: var(--sp-4);
+	border-top: 1px solid var(--line);
+}
+.faq details {
+	border-bottom: 1px solid var(--line);
+}
+.faq summary {
+	position: relative;
+	padding: var(--sp-3) var(--sp-6) var(--sp-3) 0;
+	font-size: var(--fs-20);
+	font-weight: 500;
+	list-style: none;
+	cursor: pointer;
+}
+.faq summary::-webkit-details-marker {
+	display: none;
+}
+.faq summary::after {
+	content: "";
+	position: absolute;
+	inset-inline-end: var(--sp-1);
+	top: 50%;
+	width: 0.625rem;
+	height: 0.625rem;
+	border-right: 2px solid var(--text-2);
+	border-bottom: 2px solid var(--text-2);
+	transform: translateY(-70%) rotate(45deg);
+	transition: transform var(--dur) var(--ease);
+}
+.faq details[open] summary::after {
+	transform: translateY(-30%) rotate(-135deg);
+}
+.faq details p {
+	padding-bottom: var(--sp-3);
+	color: var(--text-2);
+}
+
+/* 结尾 */
+.final {
+	padding-block: var(--sp-12);
+	text-align: center;
+	background: radial-gradient(48rem 20rem at 50% 100%, var(--glow), transparent 70%);
+}
+.final-inner {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+.final .btn {
+	margin-top: var(--sp-4);
+}
+
+/* 文档页 */
+.doc {
+	padding-block: var(--sp-8) var(--sp-12);
+}
+.doc h1 {
+	font-size: var(--fs-32);
+}
+.doc .crumbs {
+	margin-bottom: var(--sp-2);
+	font-size: var(--fs-14);
+}
+.doc section {
+	margin-top: var(--sp-6);
+}
+.doc h2 {
+	font-size: var(--fs-24);
+}
+.doc p,
+.doc ul,
+.doc ol {
+	margin-top: var(--sp-2);
+}
+.doc ul {
+	padding-inline-start: var(--sp-3);
+	list-style: disc;
+}
+.doc ol {
+	padding-inline-start: var(--sp-3);
+	list-style: decimal;
+}
+.doc li + li {
+	margin-top: var(--sp-1);
+}
+.doc code {
+	padding: 0.125rem var(--sp-1);
+	border-radius: var(--r-sm);
+	background: var(--surface-2);
+	font-size: 0.9em;
+}
+.doc pre {
+	position: relative;
+	margin: var(--sp-2) 0 0;
+	padding: var(--sp-2) var(--sp-3);
+	padding-inline-end: 5rem;
+	overflow-x: auto;
+	border-radius: var(--r-md);
+	background: var(--surface-2);
+	font-size: var(--fs-14);
+	line-height: 1.6;
+}
+.doc pre code {
+	padding: 0;
+	background: none;
+	font-size: inherit;
+	white-space: pre-wrap;
+	word-break: break-all;
+}
+.copy {
+	position: absolute;
+	inset-block-start: var(--sp-1);
+	inset-inline-end: var(--sp-1);
+	padding: var(--sp-0) var(--sp-2);
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+	background: var(--bg);
+	color: var(--link);
+	font: inherit;
+	font-size: var(--fs-12);
+	font-weight: 500;
+	cursor: pointer;
+}
+.copy:hover {
+	background: var(--surface);
+}
+.not-found hr {
+	margin-block: var(--sp-6);
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.not-found p {
+	margin-top: var(--sp-2);
+}
+
+/* 页脚 */
+.site-footer {
+	padding-block: var(--sp-4);
+	border-top: 1px solid var(--line);
+	color: var(--text-2);
+	font-size: var(--fs-14);
+}
+.footer-inner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-2);
+}
+.footer-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--sp-1) var(--sp-3);
+}
+.footer-links a {
+	color: var(--text-2);
+}
+.footer-links a:hover {
+	color: var(--text);
+}
+
+/* 动效
+   只做进入、展开、悬停这几类有状态变化的动画；循环装饰动画一律不加。 */
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+/* 首屏进入：一次性淡入上移，按阅读顺序错开。 */
+.hero-copy > * {
+	animation: rise 0.4s var(--ease) both;
+}
+.hero-copy > :nth-child(2) {
+	animation-delay: 60ms;
+}
+.hero-copy > :nth-child(3) {
+	animation-delay: 120ms;
+}
+.hero-copy > :nth-child(4) {
+	animation-delay: 160ms;
+}
+.phone {
+	animation: rise 0.45s var(--ease) 100ms both;
+}
+
+/* 滚动进入视口时显现：main.js 给 <html> 加上 .js 后才生效，脚本不可用时内容照常显示。 */
+.js .reveal {
+	opacity: 0;
+	transform: translateY(14px);
+	transition:
+		opacity 0.38s var(--ease),
+		transform 0.38s var(--ease);
+	transition-delay: var(--reveal-delay, 0ms);
+}
+.js .reveal.in {
+	opacity: 1;
+	transform: none;
+}
+
+/* 卡片悬停：只在有鼠标的设备上做，触屏不触发"粘住"的悬停态。 */
+@media (hover: hover) and (pointer: fine) {
+	.card {
+		transition:
+			transform var(--dur) var(--ease),
+			box-shadow var(--dur) var(--ease),
+			border-color var(--dur) var(--ease);
+	}
+	.card:hover {
+		transform: translateY(-2px);
+		box-shadow: var(--shadow-lift);
+	}
+	.card:hover .icon-wrap {
+		background: var(--glow);
+	}
+}
+
+/* FAQ 展开 / 收起的高度过渡。不支持的浏览器直接开合，不影响功能。 */
+@supports (interpolate-size: allow-keywords) {
+	:root {
+		interpolate-size: allow-keywords;
+	}
+	.faq details::details-content {
+		block-size: 0;
+		overflow-y: clip;
+		transition:
+			block-size 0.25s var(--ease),
+			content-visibility 0.25s allow-discrete;
+	}
+	.faq details[open]::details-content {
+		block-size: auto;
+	}
+}
+
+/* 中屏 */
+@media (max-width: 1024px) {
+	.hero {
+		padding-block: var(--sp-8);
+	}
+	.section,
+	.final {
+		padding-block: var(--sp-8);
+	}
+	.cards-3 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.steps {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--sp-4) var(--sp-3);
+	}
+}
+
+/* 窄屏 */
+@media (max-width: 768px) {
+	:root {
+		--fs-48: 2.25rem;
+		--fs-32: 1.75rem;
+	}
+	.container {
+		padding-inline: var(--sp-2);
+	}
+	.header-inner {
+		gap: var(--sp-1);
+	}
+	.nav {
+		display: none;
+	}
+	.hero-grid {
+		grid-template-columns: 1fr;
+		gap: var(--sp-6);
+	}
+	.lead,
+	.section-lead {
+		font-size: var(--fs-16);
+	}
+	.cards-3,
+	.steps {
+		grid-template-columns: 1fr;
+	}
+	.band {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+	.section,
+	.final {
+		padding-block: var(--sp-6);
+	}
+	.phone {
+		width: 15rem;
+	}
+	.btn-large {
+		font-size: var(--fs-16);
+	}
+	.doc pre {
+		padding-inline-end: 4rem;
+	}
+}
+
+/* 小屏手机（如 320px 宽的机型）：收紧顶栏，避免品牌和按钮挤不下 */
+@media (max-width: 420px) {
+	.brand {
+		font-size: var(--fs-16);
+	}
+	.brand .mark {
+		width: 1.5rem;
+	}
+	.header-actions {
+		gap: var(--sp-0);
+	}
+	.lang-switch {
+		padding-inline: var(--sp-1);
+	}
+	.btn-small {
+		padding-inline: var(--sp-2);
+	}
+}
+
+/* 触屏：可点区域至少 44px */
+@media (pointer: coarse) {
+	.lang-switch,
+	.btn-small {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 2.75rem;
+	}
+	.footer-links a {
+		padding-block: 0.625rem;
+	}
+	.copy {
+		min-height: 2.25rem;
+		padding-inline: var(--sp-2);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+	*,
+	*::before,
+	*::after {
+		transition: none !important;
+		animation: none !important;
+	}
+	.js .reveal {
+		opacity: 1 !important;
+		transform: none !important;
+	}
+}

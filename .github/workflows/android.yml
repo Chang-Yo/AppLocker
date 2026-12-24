@@ -1,0 +1,127 @@
+# CI/CD 工作流，两个任务：
+#
+# check    每次推送 main、每个 PR、每次推送 v* 标签都会跑：静态检查、Flutter 测试、Kotlin 单元测试。
+# release  只在推送 v* 标签时运行，并且要等 check 通过：构建 release APK，发布成 GitHub Release，
+#          然后调用官网 Worker 的 /api/sync 把版本同步到 R2（官网下载和应用内更新读这里）。
+#
+# 签名：仓库 Secrets 里配置了签名密钥就用它签名，没配置就退回 debug 签名，
+# 并在 Release 说明里写明（做法见 README“发布新版本”）。
+name: Android
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+# 同一个分支 / 标签上的新推送会取消还没跑完的旧任务。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 检查
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+      # 生成本地开发时由 flutter 自动生成、没有提交进仓库的文件（local.properties、Gradle wrapper）。
+      - run: flutter build apk --debug --config-only
+
+      - name: Kotlin 单元测试
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --no-daemon
+
+  release:
+    name: 构建并发布 APK
+    needs: check
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: 配置签名
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          # RELEASE_NOTE 是追加在自动生成的更新说明后面的一段话；正常发布时留空。
+          echo "RELEASE_NOTE=" >> "$GITHUB_ENV"
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "RELEASE_NOTE=没有配置签名密钥，这个 APK 使用 debug 签名，只适合自己安装试用。" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          # storeFile 相对于 android/ 目录解释（见 app/build.gradle.kts 的 signingConfigs）。
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          {
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=app/upload-keystore.jks"
+          } > android/key.properties
+
+      - run: flutter build apk --release
+
+      - name: 发布 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 附件名统一为小写：applocker-v1.2.0.apk（和 R2 里的文件名、官网下载地址一致）
+          APK="applocker-${GITHUB_REF_NAME,,}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK"
+          gh release create "$GITHUB_REF_NAME" "$APK" \
+            --title "AppLocker ${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --notes "$RELEASE_NOTE" \
+            --verify-tag
+
+      - name: 同步到 R2
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          REPO_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # 把本次发布的安装包和版本信息写到 R2：
+          # applocker.changyo.me/download/applocker-v1.2.0.apk 和 latest.json。
+          # 仓库是私有的，所以把本次工作流的临时 token 传给 Worker 用来读 Release。
+          curl --fail-with-body -sS -X POST https://applocker.changyo.me/api/sync \
+            -H "Authorization: Bearer $SYNC_TOKEN" \
+            -H "X-GitHub-Token: $REPO_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "{\"tag\":\"$TAG\"}"
+          echo

@@ -1,0 +1,44 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "applocker",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-24",
+  "account_id": "70c8b3c50602125b730046fc0a60b0a6",
+
+  // deploy / dev 之前先生成 public/ 里的静态页面。
+  "build": { "command": "node scripts/build.mjs" },
+
+  // 官网和下载共用 applocker.changyo.me。这个域名同时绑定在 R2 bucket 上，
+  // Worker 路由会先接住请求，/download/* 由 Worker 从 R2 读取。
+  "routes": [{ "pattern": "applocker.changyo.me/*", "zone_name": "changyo.me" }],
+  "workers_dev": false,
+
+  // 静态页面由 assets 直接返回；只有 /api/* 和 /download/* 进入 Worker。
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/download/*"]
+  },
+
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "app-locker-release" }],
+
+  "vars": {
+    "GITHUB_REPO": "Chang-Yo/AppLocker"
+  },
+
+  // 兜底同步：每 6 小时检查一次 GitHub 最新 Release。
+  // 仓库是私有时需要 GITHUB_TOKEN secret；没有时只记录一条警告。
+  "triggers": { "crons": ["17 */6 * * *"] },
+
+  // Secrets（不写在这里，用 wrangler secret put 设置）：
+  //   SYNC_TOKEN    CI 调用 POST /api/sync 的口令，必填
+  //   GITHUB_TOKEN  可选，只读 Contents 权限，供定时兜底同步使用
+
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": { "enabled": true }
+  }
+}
